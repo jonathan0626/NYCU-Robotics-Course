@@ -1,0 +1,8 @@
+*.m text eol=lf
+*.js text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+*.svg text eol=lf
+*.pdf binary
+viewer/samples.js linguist-generated=true
+docs/trajectories.svg linguist-generated=true
