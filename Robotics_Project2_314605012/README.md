@@ -1,221 +1,64 @@
-# Stanford Arm Trajectory Planning and Animation (MATLAB)
+# Project 2 · Joint and Cartesian motion
 
-This project implements trajectory planning for a **Stanford-type robot manipulator** in MATLAB, including both **joint-space motion** and **Cartesian-space motion**, along with a simple **3D animation** of the robot arm.
+[Overview](../README.md) · [Original report](docs/Robotics_Project2_314605012.pdf) · [Kinematics](../Robotics_Project1_314605012/README.md)
 
-The implementation was developed in **MATLAB R2022b** with **UTF-8** encoding.
+Both planners use the same target transforms, a one-second schedule and a 2 ms sample interval. They differ in how they interpolate motion and choose inverse kinematics branches.
 
----
+![The joint-space and Cartesian tool paths and the corresponding wrist angles over one second.](../docs/trajectories.svg)
 
-## Overview
+## Targets and timing
 
-This project is divided into four main scripts:
+| Target | XYZ (cm) | ZYZ (degrees) | In-limit IK branch rows |
+| --- | --- | --- | --- |
+| A | 15, 25, 35 | 0, 90, 90 | 1, 5, 6 |
+| B | 10, 15, 20 | 0, 0, −90 | 2, 5 |
+| C | −10, 30, −15 | 0, 0, 90 | 3, 8 |
 
-- `Project2_Step1_Calc.m` — computes inverse kinematics solutions for points A, B, and C
-- `Project2_Step2_Joint.m` — performs **Joint Move** trajectory planning using **LSPB**
-- `Project2_Step3_Cartesian.m` — performs **Cartesian Move** trajectory planning using **LSPB** and inverse kinematics
-- `Project2_Step4_Animation.m` — visualizes the planned motion with a 3D robot animation
+[The blend function](../+stanford/blend.m) integrates linear velocity ramps. Both modes accelerate for 0.2 s, coast until 0.4 s, blend until 0.6 s, coast until 0.8 s and decelerate to rest. Velocity is continuous. Acceleration changes at phase boundaries.
 
-The overall path is planned from **A → B → C**.
+**B is a via point.** It marks the intersection of the two constant-velocity tangents. Rounding that corner means the path normally misses B. At 0.5 s the Cartesian tool position is [9.0625, 16.5625, 18.7500] cm.
 
----
+## Choosing joint configurations
 
-## Key Features
+**Joint space.** [Waypoint selection](../+stanford/waypoints.m) evaluates in-limit IK candidates, including equivalent full turns on axis 6. It minimizes the sum of squared changes between knots after dividing each joint by its allowed travel. The selected rows are 1, 2 and 8. Interpolating those coordinates moves the prismatic joint through zero.
 
-- Inverse kinematics for three target poses
-- Branch selection for continuous motion
-- Joint-space trajectory planning with **LSPB (Linear Segment with Parabolic Blend)**
-- Cartesian-space trajectory planning with inverse kinematics back-solving
-- Smooth trajectory generation for position, velocity, and acceleration
-- 3D end-effector path visualization
-- Stanford arm animation with trajectory trail and live coordinate display
+**Cartesian space.** [The planner](../+stanford/plan.m) interpolates XYZ and the course's ZYZ coordinates. It uses the signed half-turns in the table, solves IK at each sample and unwraps revolute angles along each branch. It ranks whole tracks by out-of-limit sample count, normalized squared excess, then normalized squared travel. Branch 5 has the fewest violating samples. This preserves a continuous diagnostic trajectory for this example. Euler interpolation is coordinate-dependent.
 
----
+| Measurement | Joint space | Cartesian |
+| --- | ---: | ---: |
+| Sampled tool path length | 67.567 cm | 60.761 cm |
+| Closest sampled distance to B | 0.549 cm | 1.531 cm |
+| Samples within position limits | 501 / 501 | 384 / 501 |
+| First sampled violation | None | 0.768 s |
+| Maximum fifth-axis excess | 0° | 18.909° |
 
-## Project Structure
+## Why the Cartesian path exceeds the limits
 
-```text
-Robotics_Project2_314605012/
-├── README.md
-├── docs/
-│   └── Robotics_Project2_314605012.pdf
-├── Project2_Step1_Calc.m
-├── Project2_Step2_Joint.m
-├── Project2_Step3_Cartesian.m
-└── Project2_Step4_Animation.m
-```
+Every legal start configuration has positive $d_3$. Every legal end configuration has negative $d_3$. A continuous in-limit solution would have to pass through $d_3=0$.
 
-> The PDF report is included in `docs/` for explanation, equations, and output examples.
+The arm geometry gives $d_3^2=x^2+y^2+z^2-d_2^2$. Zero extension requires both $z=0$ and a horizontal radius of 16.1925 cm. The Cartesian path crosses $z=0$ once, on its second constant-velocity segment. There, $(x,y)=(-10/7,165/7)$ cm and its radius is about 23.615 cm. A continuous solution cannot change the sign of $d_3$ on that path.
 
----
+This explains the difference between a correct tool pose and a realizable motion within the specified bounds. The Cartesian replay keeps its actual joint angles visible. It never clips the wrist or jumps to a different branch to mask the excess.
 
-## Script Details
+## Reproduce the comparison
 
-### 1. `Project2_Step1_Calc.m`
-**Purpose:** Solve inverse kinematics for path points A, B, and C  
-**Input:** Homogeneous transformation matrices `TA`, `TB`, `TC`  
-**Output:** Joint solutions for each point and the selected continuous branch
+From the repository root, use the shared result for plots and playback.
 
-Main tasks:
-
-1. Define Stanford arm parameters and convert `d2` from inch to cm
-2. Read the given target poses `TA`, `TB`, and `TC`
-3. Solve inverse kinematics for each point
-4. Generate up to 8 candidate joint solutions per point
-5. Select a consistent branch for motion continuity
-6. Output the final joint values for later trajectory planning
-
----
-
-### 2. `Project2_Step2_Joint.m`
-**Purpose:** Joint-space trajectory planning  
-**Input:** Joint values `qA`, `qB`, `qC` from Step 1  
-**Output:** Joint trajectories and 3D end-effector path
-
-Main tasks:
-
-1. Load the joint values of points A, B, and C
-2. Set total motion time, sampling interval, and acceleration time
-3. Compute segment velocities
-4. Generate LSPB trajectories over five motion phases
-5. Convert joint trajectories to Cartesian positions using forward kinematics
-6. Plot:
-   - joint angles
-   - angular velocities
-   - angular accelerations
-   - 3D end-effector path
-
----
-
-### 3. `Project2_Step3_Cartesian.m`
-**Purpose:** Cartesian-space trajectory planning  
-**Input:** Cartesian poses of A, B, and C  
-**Output:** Cartesian trajectories and corresponding joint angles
-
-Main tasks:
-
-1. Convert `TA`, `TB`, and `TC` into 6D pose vectors `(x, y, z, φ, θ, ψ)`
-2. Apply LSPB planning to each Cartesian variable
-3. Generate the Cartesian path from A to B to C
-4. Solve inverse kinematics for every sampled point on the path
-5. Select the closest IK solution to the previous state for continuity
-6. Normalize angle jumps near ±180°
-7. Plot:
-   - Cartesian position
-   - Cartesian velocity
-   - Cartesian acceleration
-   - corresponding joint angles
-   - 3D Cartesian path
-
----
-
-### 4. `Project2_Step4_Animation.m`
-**Purpose:** 3D robot animation  
-**Input:** Trajectory data generated from Step 2  
-**Output:** Animated Stanford arm motion from A to C
-
-Main tasks:
-
-1. Initialize the 3D scene, background, base, and target points
-2. Create graphics objects for links, joints, and trail
-3. Update robot coordinates frame by frame using the joint trajectory
-4. Display live pose information during playback
-5. Render a smooth animation with `drawnow limitrate`
-
----
-
-## Trajectory Planning Method
-
-This project mainly uses **LSPB (Linear Segment with Parabolic Blend)** to generate smooth motion.
-
-The motion is divided into five phases:
-
-1. Initial acceleration
-2. Constant-velocity motion from A to B
-3. Blend transition near B
-4. Constant-velocity motion from B to C
-5. Final deceleration
-
-This helps keep velocity continuous and avoids abrupt changes during motion.
-
----
-
-## Joint Move vs. Cartesian Move
-
-### Joint Move
-- Plans motion directly in joint space
-- Faster and computationally cheaper
-- Produces smooth actuator-friendly motion
-- End-effector path is not necessarily a straight line
-
-### Cartesian Move
-- Plans motion directly in Cartesian space
-- Produces a more controllable end-effector path
-- Better for tasks requiring straight-line motion
-- Requires inverse kinematics at every sampled point, so computation cost is higher
-
----
-
-## Singularity Handling
-
-The project also discusses singularity issues and possible handling strategies, including:
-
-- path detouring
-- degenerate-solution handling
-- damping-based stabilization
-- speed reduction near singular configurations
-
-For Cartesian motion, continuity is improved by selecting the IK solution closest to the previous joint state.
-
----
-
-## Requirements
-
-- MATLAB R2022b or later
-- UTF-8 file encoding
-
----
-
-## How to Run
-
-### Step 1: Inverse kinematics for A, B, C
 ```matlab
-Project2_Step1_Calc
+motion = stanford.plan();
+stanford.plotMotion(motion, 'cartesian');
+stanford.animate(motion, 'joint', 0.25);
+first = find(~motion.cartesian.inLimits, 1);
+disp([motion.t(first), motion.cartesian.q(first,:)]);
 ```
 
-### Step 2: Joint-space trajectory planning
-```matlab
-Project2_Step2_Joint
-```
+The original function names also work from this folder.
 
-### Step 3: Cartesian-space trajectory planning
-```matlab
-Project2_Step3_Cartesian
-```
+| Function | Output |
+| --- | --- |
+| [Project2_Step1_Calc](Project2_Step1_Calc.m) | All IK candidates and selected joint knots |
+| [Project2_Step2_Joint](Project2_Step2_Joint.m) | Joint positions, rates, accelerations and FK tool path |
+| [Project2_Step3_Cartesian](Project2_Step3_Cartesian.m) | Tool path, XYZ derivatives, IK joints and limit flags |
+| [Project2_Step4_Animation](Project2_Step4_Animation.m) | Animated arm with tool axes, trail and numerical feedback |
 
-### Step 4: Animation
-```matlab
-Project2_Step4_Animation
-```
-
----
-
-## Outputs
-
-Running the scripts generates results such as:
-
-- selected joint solutions for A, B, and C
-- 3D path plots
-- joint angle / velocity / acceleration curves
-- Cartesian position / velocity / acceleration curves
-- corresponding joint-angle plots from IK
-- robot arm animation
-
----
-
-## Report
-
-A detailed report is included here:
-
-- [`docs/Robotics_Project2_314605012.pdf`](docs/Robotics_Project2_314605012.pdf)
-
-The report contains workflow explanations, equations, motion-planning logic, result figures, and a discussion of the advantages and limitations of Joint Move and Cartesian Move.
+Steps 2 and 3 accept `false` to suppress plotting. Step 4 accepts the mode and playback speed. Each function computes its own inputs. The original report remains unchanged, including the figures from the submitted implementation.

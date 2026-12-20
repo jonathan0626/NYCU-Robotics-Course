@@ -1,169 +1,63 @@
-# Stanford Manipulator Kinematics (MATLAB)
+# Project 1 · Stanford arm kinematics
 
-This project implements both **inverse kinematics** and **forward kinematics** for a **Stanford-type robot manipulator** in MATLAB.
+[Overview](../README.md) · [Original report](docs/Robotics_Project1_314605012.pdf) · [Trajectory planning](../Robotics_Project2_314605012/README.md)
 
-The project contains two main scripts:
+A six-axis Stanford arm has five revolute joints and one prismatic joint. The solver returns all eight analytical branch rows, with a separate flag for each row's position limits.
 
-- `robotics_project1_1_314605012.m` — computes joint solutions from a given homogeneous transformation matrix
-- `robotics_project1_2_314605012.m` — computes the end-effector pose from given joint variables
+## Try a round trip
 
-The implementation was developed in **MATLAB R2022b** with **UTF-8** encoding.
-
----
-
-## Overview
-
-This project focuses on the kinematic analysis of a Stanford manipulator using analytical methods.
-
-### Inverse kinematics
-Given a target homogeneous transformation matrix
-
-```math
-T = \begin{bmatrix} n & o & a & p \\ 0 & 0 & 0 & 1 \end{bmatrix}
-```
-
-the inverse kinematics script computes:
-
-- up to **8 branch solutions** for the joint variables
-- joint values in the form `(θ1, θ2, d3, θ4, θ5, θ6)`
-- whether each solution is **out of the allowed joint range**
-
-### Forward kinematics
-Given joint variables `(θ1, θ2, d3, θ4, θ5, θ6)`, the forward kinematics script computes:
-
-- the full homogeneous transformation matrix `T`
-- end-effector position `(x, y, z)`
-- **ZYZ Euler angles** `(φ, θ, ψ)`
-
----
-
-## Key Features
-
-- Analytical inverse kinematics for a Stanford-type manipulator
-- Forward kinematics based on **DH parameters**
-- Enumeration of multiple inverse-kinematics branches
-- Joint-range validation for all solutions
-- ZYZ Euler angle extraction with singularity handling
-- Table-style formatted output in the MATLAB console
-
----
-
-## Project Structure
-
-```text
-stanford-manipulator-kinematics/
-├── README.md
-├── docs/
-│   └── Robotics_Project1_314605012.pdf
-├── robotics_project1_1_314605012.m
-└── robotics_project1_2_314605012.m
-```
-
-> The PDF report is included in `docs/` for reference and explanation.
-
----
-
-## Script Details
-
-### 1. `robotics_project1_1_314605012.m`
-**Purpose:** Inverse kinematics  
-**Input:** Homogeneous transformation matrix `T`  
-**Output:** Multiple joint solutions and range-check results
-
-Main workflow:
-
-1. Read and validate the input transformation matrix
-2. Extract rotation matrix `R` and position vector `p`
-3. Check orthogonality and determinant of `R`
-4. Solve geometric terms for `θ1`, `θ2`, and `d3`
-5. Compute orientation-related variables for `θ4`, `θ5`, and `θ6`
-6. Enumerate all branches
-7. Check whether each solution violates joint limits
-8. Print the results in a formatted table
-
-### 2. `robotics_project1_2_314605012.m`
-**Purpose:** Forward kinematics  
-**Input:** Joint variables `(θ1, θ2, d3, θ4, θ5, θ6)`  
-**Output:** Transformation matrix, Cartesian position, and ZYZ Euler angles
-
-Main workflow:
-
-1. Define allowable joint ranges
-2. Read joint inputs and validate them
-3. Build the individual DH transformation matrices `A1` to `A6`
-4. Multiply them to obtain the final transformation matrix `T`
-5. Extract the rotation matrix and position vector
-6. Convert the rotation matrix into ZYZ Euler angles
-7. Handle singular cases when needed
-8. Print the final pose neatly in the MATLAB console
-
----
-
-## Mathematical Notes
-
-### Inverse kinematics
-The inverse kinematics part uses a geometric derivation to solve:
-
-- `θ1` from the wrist-center projection in the `xy` plane
-- `d3` from the radial and vertical distance relationship
-- `θ2` from the geometric relation between `r`, `pz`, and `d3`
-- `θ4`, `θ5`, `θ6` from the orientation decomposition
-
-The method explicitly handles multiple branches, which is why up to **8 valid candidate solutions** can be produced.
-
-### Forward kinematics
-The forward kinematics part uses the **Denavit–Hartenberg (DH) formulation**:
-
-```math
-T = A_1 A_2 A_3 A_4 A_5 A_6
-```
-
-The final rotation matrix is further converted into **ZYZ Euler angles**. Special treatment is included for singular configurations where `sin(θ)` approaches zero.
-
----
-
-## Requirements
-
-- MATLAB R2022b or later
-- UTF-8 file encoding
-
----
-
-## How to Run
-
-### Run inverse kinematics
-Open MATLAB and run:
+Run from the repository root. Project 1 uses inches. The shared model defaults to centimetres, so the example specifies the unit explicitly.
 
 ```matlab
-robotics_project1_1_314605012
+m = stanford.model('in');
+q = [30, 40, 12, -20, 35, 70];
+[T, origins] = stanford.forward(q, m);
+[Q, valid, labels] = stanford.inverse(T, m);
+disp([labels, string(valid)]);
+for i = 1:size(Q,1)
+    assert(norm(stanford.forward(Q(i,:), m) - T, 'fro') < 1e-9);
+end
 ```
 
-Then enter the `4 × 4` homogeneous transformation matrix as prompted.
+`T` is the base-to-tool transform. Its columns store the three tool axes and the translation. `origins` is a 3 × 7 array containing the base and all six frame origins. The final three wrist axes intersect at the tool origin.
 
-### Run forward kinematics
-Open MATLAB and run:
+## Model conventions
 
-```matlab
-robotics_project1_2_314605012
+The [forward solver](../+stanford/forward.m) uses standard Denavit–Hartenberg transforms. All link lengths $a_i$ are zero. Rotations use degrees, and linear offsets follow [the selected model](../+stanford/model.m).
+
+| Axis | Variable | Twist α | Offset d in inches | Position bounds |
+| --- | --- | ---: | ---: | ---: |
+| 1 | θ₁ | −90° | 0 | ±160° |
+| 2 | θ₂ | 90° | 6.375 | ±125° |
+| 3 | d₃ | 0° | variable | ±30 in |
+| 4 | θ₄ | −90° | 0 | ±140° |
+| 5 | θ₅ | 90° | 0 | ±100° |
+| 6 | θ₆ | 0° | 0 | ±260° |
+
+For axis 3 the DH rotation is fixed at zero. The course model explicitly allows signed extension. The same arm in centimetres has $d_2 = 16.1925$ and $|d_3| \leq 76.2$.
+
+## Inverse kinematics
+
+For tool position $(x,y,z)$ the signed radial projection and prismatic extension satisfy
+
+```math
+r = \pm\sqrt{x^2+y^2-d_2^2}, \qquad
+d_3 = \pm\sqrt{r^2+z^2}.
 ```
 
-Then enter the six joint variables one by one as prompted.
+[The inverse solver](../+stanford/inverse.m) combines both signs of each quantity with both wrist bends. Positive signs come first, with the wrist sign varying fastest. It removes the first three rotations from the target orientation before decomposing the remaining wrist rotation into ZYZ angles.
 
----
+- A negative radial radicand outside roundoff tolerance raises `stanford:Unreachable`. A malformed rotation or transform also raises an error.
+- At zero extension, the solver sets θ₂ to zero as one representative. At a wrist pole it fixes θ₄ to zero and recovers the coupled rotation in θ₆. Some branch rows then coincide.
+- The [range check](../+stanford/withinLimits.m) applies to the returned representatives. At a singularity, other angle decompositions may exist.
 
-## Notes
+## Original entry points
 
-- The third joint `d3` is a **prismatic joint**.
-- Angle units are handled in **degrees**.
-- The implementation includes **range checking** and **singularity handling**.
-- This project is intended for robotics coursework, kinematics practice, and MATLAB-based manipulator analysis.
+Run either function in this folder with no arguments for interactive input. Both also accept numeric values and restore the MATLAB path on exit.
 
----
+| Entry point | Numeric call |
+| --- | --- |
+| [Inverse](robotics_project1_1_314605012.m) | `[Q, valid, labels] = robotics_project1_1_314605012(T)` |
+| [Forward](robotics_project1_2_314605012.m) | `[T, pose] = robotics_project1_2_314605012(q)` |
 
-## Report
-
-A detailed report is included here:
-
-- [`docs/Robotics_Project1_314605012.pdf`](docs/Robotics_Project1_314605012.pdf)
-
-If you upload this project to GitHub, keeping the report is fine. It helps explain the derivation, workflow, and output examples.
+`pose` contains XYZ in inches followed by ZYZ angles in degrees. The interactive forward entry point checks position limits. The lower-level forward function also evaluates out-of-range configurations for diagnostics.

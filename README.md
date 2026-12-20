@@ -1,106 +1,52 @@
+# Stanford Arm Motion Lab
 
-# NYCU Robotics Course Projects
+**Can a shorter tool path still violate a joint limit?** This MATLAB study compares two ways to move a six-axis Stanford arm between the same end poses. Both planners round the same intermediate waypoint over one second.
 
-This repository contains my coursework, homework, and projects for the **Robotics course at National Yang Ming Chiao Tung University (NYCU)**.
+[Interactive replay](#replay-the-motion) · [Kinematics](Robotics_Project1_314605012/README.md) · [Trajectory planning](Robotics_Project2_314605012/README.md) · [Coursework](#coursework)
 
-**Instructor:** Prof. Kuu-Young Young (楊谷洋)
+![The Stanford arm at 0.3 s beside a comparison of the two wrist trajectories. The Cartesian trajectory crosses 100 degrees at 0.768 s.](docs/trajectories.svg)
 
-The repository includes homework assignments and two major robotics programming projects implemented in **MATLAB**.
+The Cartesian path is **6.81 cm shorter**. At **0.768 s**, its fifth joint exceeds the 100° limit. Joint interpolation stays within all six position limits at every sample.
 
----
+## Replay the motion
 
-# Course Performance
+Open [`viewer/index.html`](viewer/index.html) locally after cloning or downloading the repository. No server or MATLAB installation is needed for playback.
 
-| Component | Score |
-|-----------|------|
-| HW1 | 100 |
-| HW2 | 100 |
-| HW3 | 100 |
-| HW4 | 100 |
-| HW5 | 100 |
-| Project 1 | 100 |
-| Project 2 | 90 |
+1. Press **Play** and drag the arm view to orbit.
+2. Select **First Cartesian limit** to jump to the first out-of-range sample.
+3. Switch to **Joint space** to compare the same instant. The two planners can use different joint configurations for the same tool pose.
 
----
+## Run the simulation
 
-# Repository Structure
+From the repository root in MATLAB, run the summary, plots or animation independently. The numerical code uses base MATLAB. The original coursework used R2022b and this revision was tested with R2026a.
 
-```
-NYCU-Robotics-Course
-│
-├── Homework
-│   ├── Assignments      # Homework problem statements
-│   └── Solutions        # My homework solutions
-│
-├── Robotics_Project1_314605012
-│   ├── README.md
-│   ├── docs
-│   └── MATLAB source code
-│
-└── Robotics_Project2_314605012
-    ├── README.md
-    ├── docs
-    └── MATLAB source code
+```matlab
+result = run_demo();                           % Both plans, no figures
+stanford.plotMotion(result, "joint");          % Position, velocity and acceleration
+stanford.animate(result, "cartesian", 0.2);    % One fifth of real time
+assertSuccess(runtests("tests"));
 ```
 
----
+## How it works
 
-# Homework
+| Stage | Implementation |
+| --- | --- |
+| [Kinematics](+stanford/inverse.m) | Solve eight analytical branches and verify tool transforms against the [DH model](+stanford/forward.m). |
+| [Joint planner](+stanford/waypoints.m) | Select valid waypoint configurations by minimizing normalized joint travel, including legal full turns of the wrist. |
+| [Cartesian planner](+stanford/plan.m) | Evaluate all eight continuous branch tracks over 501 samples. Report where the selected track exceeds limits. |
+| [Verification](tests) | Check singularities, units, forward/inverse round trips, motion continuity and replay data. |
 
-The **Homework** directory contains:
+[Why the Cartesian path cannot stay within the limits](Robotics_Project2_314605012/README.md#why-the-cartesian-path-exceeds-the-limits) · [Reproduce the figures](docs/reproduction.md)
 
-- **Assignments**  
-  Original homework problem statements provided in the course.
+## Coursework
 
-- **Solutions**  
-  My MATLAB implementations and written solutions.
+**Chi-En Peng** · Graduate Institute of Robotics, National Yang Ming Chiao Tung University<br>
+Robotics · Prof. Kuu-Young Young (楊谷洋)
 
-All homework assignments received a **score of 100/100**.
+| Original submission | Score | Material |
+| --- | ---: | --- |
+| Stanford manipulator kinematics | 100/100 | [Project 1 report](Robotics_Project1_314605012/docs/Robotics_Project1_314605012.pdf) |
+| Robot motion planning and animation | 90/100 | [Project 2 report](Robotics_Project2_314605012/docs/Robotics_Project2_314605012.pdf) |
+| Homework 1–5 | 100/100 each | [Assignments](Homework/Assignments) · [Solutions](Homework/Solutions) |
 
----
-
-# Project 1 – Stanford Manipulator Kinematics
-
-This project focuses on implementing the **kinematics of the Stanford manipulator**, including:
-
-- Forward kinematics
-- Inverse kinematics
-- Transformation matrix computation
-- Joint range validation
-
-The MATLAB program calculates multiple inverse kinematics solutions and verifies whether the joint values are within the robot's mechanical limits.
-
-**Final Score: 100/100**
-
----
-
-# Project 2 – Robot Motion Planning and Animation
-
-This project implements **robot trajectory planning and motion visualization**.
-
-Main components include:
-
-- Joint space trajectory planning
-- Cartesian trajectory planning
-- LSPB (Linear Segment with Parabolic Blend) trajectory generation
-- Robot animation in MATLAB
-
-The system generates smooth robot motion trajectories and visualizes the movement of the manipulator.
-
-**Final Score: 90/100**
-
----
-
-# Software
-
-All projects were implemented using:
-
-- **MATLAB R2022b**
-
----
-
-# Author
-
-**Chi-En Peng**  
-National Yang Ming Chiao Tung University  
-Graduate Institute of Robotics
+The PDFs preserve the submitted work. The revised code corrects wrist orientations and replaces manually copied angles. This is a kinematic simulation. Collision clearance, actuator dynamics and hardware execution are outside its scope.

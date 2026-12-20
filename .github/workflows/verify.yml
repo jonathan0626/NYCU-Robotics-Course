@@ -1,0 +1,35 @@
+name: Verify Stanford arm
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  matlab:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: matlab-actions/setup-matlab@31e8a613854930ab264642ff7484d4461689f95c # v3.2.1
+        with:
+          release: R2026a
+      - name: Check kinematics, trajectories and exported poses
+        uses: matlab-actions/run-command@6ae2bf9f18a9a17cac2dea4f3b7c57b15ab36fde # v3.4.1
+        with:
+          command: assertSuccess(runtests('tests'))
+
+  viewer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: node tests/viewer.test.js
+      - name: Check the README chart
+        run: |
+          node tools/render.js
+          git diff --exit-code -- docs/trajectories.svg
