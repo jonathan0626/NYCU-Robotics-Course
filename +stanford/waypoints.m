@@ -9,15 +9,11 @@ T(:,:,2) = [0 1 0 10; -1 0 0 15; 0 0 1  20; 0 0 0 1];
 T(:,:,3) = [0 -1 0 -10; 1 0 0 30; 0 0 1 -15; 0 0 0 1];
 route.model = m;
 route.targets = T;
-route.solutions = zeros(8,6,3);
-route.valid = false(8,3);
+[route.solutions, route.valid, route.labels] = stanford.inverse(T,m);
 choices = cell(3,1);
 
 for i = 1:3
-    [Q, valid, labels] = stanford.inverse(T(:,:,i), m);
-    route.solutions(:,:,i) = Q;
-    route.valid(:,i) = valid;
-    candidates = [Q, (1:8).'];
+    candidates = [route.solutions(:,:,i), (1:8).'];
     expanded = repmat(candidates, 3, 1);
     expanded(:,6) = expanded(:,6) + repelem([0; -360; 360], 8);
     choices{i} = expanded(stanford.withinLimits(expanded(:,1:6), m),:);
@@ -25,7 +21,6 @@ for i = 1:3
         error('stanford:NoSolution','No in-limit configuration at target %d.',i);
     end
 end
-route.labels = labels;
 
 % With the middle knot fixed, the two edge costs are independent.
 span = diff(m.limits,1,2).';

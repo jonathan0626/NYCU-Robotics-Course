@@ -1,9 +1,20 @@
 function R = fromZYZ(z)
-%FROMZYZ Form Rz(phi) * Ry(theta) * Rz(psi) from three angles in degrees.
-validateattributes(z, {'numeric'}, {'real', 'finite', 'vector', 'numel', 3});
+%FROMZYZ Rz(phi)*Ry(theta)*Rz(psi) in degrees. N rows give 3-by-3-by-N.
+validateattributes(z, {'numeric'}, {'real','finite','nonempty','2d'});
+if isvector(z) && numel(z) == 3
+    z = reshape(z,1,3);
+end
+if size(z,2) ~= 3
+    error('stanford:Angles','Provide one [phi theta psi] row per rotation.');
+end
 c = cosd(double(z));
 s = sind(double(z));
-R = [c(1), -s(1), 0; s(1), c(1), 0; 0, 0, 1] * ...
-    [c(2), 0, s(2); 0, 1, 0; -s(2), 0, c(2)] * ...
-    [c(3), -s(3), 0; s(3), c(3), 0; 0, 0, 1];
+% Expand the product by columns, stacking each rotation as one page.
+v = [c(:,1).*c(:,2).*c(:,3)-s(:,1).*s(:,3), ...
+     s(:,1).*c(:,2).*c(:,3)+c(:,1).*s(:,3), ...
+    -s(:,2).*c(:,3), ...
+    -c(:,1).*c(:,2).*s(:,3)-s(:,1).*c(:,3), ...
+    -s(:,1).*c(:,2).*s(:,3)+c(:,1).*c(:,3), ...
+     s(:,2).*s(:,3), c(:,1).*s(:,2), s(:,1).*s(:,2), c(:,2)];
+R = reshape(v.',3,3,[]);
 end

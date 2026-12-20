@@ -1,55 +1,61 @@
 function [Q, valid, labels] = inverse(T, m)
-%INVERSE Solve all eight analytic branches and check the model's limits.
-%   Each row is [theta1 theta2 d3 theta4 theta5 theta6] in degrees and m.unit.
-%   Branch signs select the radial projection r, extension d3 and wrist bend.
-%   At singularities multiple rows can represent the same configuration.
+%INVERSE Solve eight analytic branches for each 4-by-4 transform page.
+%   Q is 8-by-6-by-N in degrees and model units. valid is 8-by-N.
+%   Rows follow signed radial projection, extension and wrist bend.
+%   At singularities multiple rows may describe the same configuration.
 if nargin < 2
     m = stanford.model();
 end
-validateattributes(T, {'numeric'}, {'real', 'finite', 'size', [4, 4]});
+validateattributes(T, {'numeric'}, {'real','finite','nonempty'});
+if size(T,1) ~= 4 || size(T,2) ~= 4 || ndims(T) > 3
+    error('stanford:Transform','Expected a 4-by-4 pose or stack of poses.');
+end
 T = double(T);
-if norm(T(4,:) - [0, 0, 0, 1], inf) > 1e-10
-    error('stanford:Transform', 'The last row of T must be [0 0 0 1].');
+if any(abs(T(4,:,:) - [0 0 0 1]) > 1e-10,'all')
+    error('stanford:Transform','The last row of each transform must be [0 0 0 1].');
 end
-
-p = T(1:3,4);
-radius = hypot(p(1), p(2));
+n = size(T,3);
+p = reshape(T(1:3,4,:),3,n).';
+radius = hypot(p(:,1),p(:,2));
 gap = radius - m.d2;
-tolerance = 32 * eps(max(radius, m.d2));
-if gap < -tolerance
-    error('stanford:Unreachable', 'Target lies inside the shoulder offset cylinder.');
-elseif abs(gap) <= tolerance
-    gap = 0;
+tolerance = 32 * eps(max(radius,m.d2));
+bad = find(gap < -tolerance,1);
+if ~isempty(bad)
+    error('stanford:Unreachable','Target %d lies inside the shoulder offset cylinder.',bad);
 end
-rho = sqrt(gap) * sqrt(radius + m.d2);
-extension = hypot(rho, p(3));
+gap(abs(gap) <= tolerance) = 0;
+rho = sqrt(gap) .* sqrt(radius + m.d2);
+extension = hypot(rho,p(:,3));
 
-Q = zeros(8, 6);
-labels = ["(+r,+d3,+q5)"; "(+r,+d3,-q5)"; "(+r,-d3,+q5)"; "(+r,-d3,-q5)";
-          "(-r,+d3,+q5)"; "(-r,+d3,-q5)"; "(-r,-d3,+q5)"; "(-r,-d3,-q5)"];
+% Each column of the outer loop handles the full trajectory on one side.
+tracks = zeros(n,6,8);
 k = 1;
-for r = [rho, -rho]
-    q1 = atan2d(p(2), p(1)) - atan2d(m.d2, r);
-    for direction = [1, -1]
+for side = [1 -1]
+    r = side*rho;
+    q1 = atan2d(p(:,2),p(:,1)) - atan2d(m.d2,r);
+    for direction = [1 -1]
         d3 = direction * extension;
-        % With zero extension the position leaves q2 unconstrained.
-        q2 = 0;
-        if extension > 0
-            q2 = atan2d(direction * r, direction * p(3));
-        end
-        R03 = stanford.fromZYZ([q1, q2, 0]);
-        wrist = stanford.zyz(R03.' * T(1:3,1:3));
-        flipped = [wrist(1) + 180, -wrist(2), wrist(3) + 180];
-        if wrist(2) == 0 || wrist(2) == 180
-            flipped = wrist;
-        end
-        Q(k,:) = [q1, q2, d3, wrist];
-        Q(k+1,:) = [q1, q2, d3, flipped];
+        q2 = atan2d(direction*r,direction*p(:,3));
+        q2(extension == 0) = 0;
+        R03 = stanford.fromZYZ([q1, q2, zeros(n,1)]);
+        wrist = stanford.zyz(pagemtimes(R03,'transpose',T(1:3,1:3,:),'none'));
+        flipped = [wrist(:,1)+180, -wrist(:,2), wrist(:,3)+180];
+        pole = wrist(:,2) == 0 | wrist(:,2) == 180;
+        flipped(pole,:) = wrist(pole,:);
+        tracks(:,:,k) = [q1, q2, d3, wrist];
+        tracks(:,:,k+1) = [q1, q2, d3, flipped];
         k = k + 2;
     end
 end
-
-angles = [1, 2, 4, 5, 6];
-Q(:,angles) = mod(Q(:,angles) + 180, 360) - 180;
-valid = stanford.withinLimits(Q, m);
+angles = [1 2 4 5 6];
+tracks(:,angles,:) = mod(tracks(:,angles,:)+180,360)-180;
+Q = permute(tracks,[3 2 1]);
+if nargout > 1
+    rows = reshape(permute(Q,[1 3 2]),[],6);
+    valid = reshape(stanford.withinLimits(rows,m),8,n);
+end
+if nargout > 2
+    labels = ["(+r,+d3,+q5)"; "(+r,+d3,-q5)"; "(+r,-d3,+q5)"; "(+r,-d3,-q5)";
+              "(-r,+d3,+q5)"; "(-r,+d3,-q5)"; "(-r,-d3,+q5)"; "(-r,-d3,-q5)"];
+end
 end

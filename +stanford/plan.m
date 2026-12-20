@@ -25,6 +25,7 @@ for i = 1:3
     knots(i,:) = [T(1:3,4).', stanford.zyz(T(1:3,1:3))];
 end
 [pose, v, a] = stanford.blend(knots, result.t, result.width);
+c.knots = knots;
 c.velocity = v(:,1:3);
 c.acceleration = a(:,1:3);
 c.requested = pose;
@@ -35,12 +36,10 @@ end
 function [selected, branch, violations] = cartesianIK(pose, m)
 % Compare complete IK tracks. Never change assembly mode to hide a violation.
 n = size(pose,1);
-tracks = zeros(n,6,8);
-for i = 1:n
-    T = [stanford.fromZYZ(pose(i,4:6)), pose(i,1:3).'; 0 0 0 1];
-    choices = stanford.inverse(T, m);
-    tracks(i,:,:) = permute(choices,[3 2 1]);
-end
+T = repmat(eye(4),1,1,n);
+T(1:3,1:3,:) = stanford.fromZYZ(pose(:,4:6));
+T(1:3,4,:) = reshape(pose(:,1:3).',3,1,n);
+tracks = permute(stanford.inverse(T,m), [3 2 1]);
 
 span = diff(m.limits,1,2).';
 angular = [1 2 4 5 6];
