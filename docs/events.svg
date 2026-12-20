@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="332" viewBox="0 0 1200 332" role="img" aria-labelledby="heading">
+<title id="heading">Two singularities and one travel limit between adjacent MATLAB samples</title>
+<rect x="1" y="1" width="1198" height="330" rx="18" stroke="#d6e1ee" stroke-width="2" fill="#fff"/>
+<path d="M400 30V302M800 30V302" stroke="#d6e1ee"/>
+<g font-family="Segoe UI,DejaVu Sans,sans-serif" font-size="18" fill="#16304c">
+  <g transform="translate(20 0)">
+    <text x="24" y="48" font-weight="700" font-size="24">Wrist alignment</text>
+    <text x="24" y="82" fill="#6942b8" font-size="22" font-weight="600">0.392767 s</text>
+    <text x="336" y="82" fill="#526b84" text-anchor="end">Rank 5/6</text>
+    <rect x="24" y="110" width="312" height="164" fill="#f4f7fb" rx="12"/>
+    <path d="M24 196H336" stroke="#9cb0c7" stroke-dasharray="6 5"/>
+    <path d="M64 162.41L152.97 196L296 250.00" stroke="#6942b8" fill="none" stroke-width="3"/>
+    <circle cx="64" cy="162.41" r="6" fill="#17304d"/>
+    <circle cx="296" cy="250.00" r="6" fill="#17304d"/>
+    <circle cx="152.97" cy="196" r="8" fill="#6942b8" stroke="white" stroke-width="2.5"/>
+    <g font-size="17" text-anchor="middle" fill="#526b84">
+      <text x="64" y="302">0.392 s</text>
+      <text x="296" y="302">0.394 s</text>
+      <text x="180" y="302" fill="#6942b8" font-weight="600">θ₅ = 0°</text>
+    </g>
+  </g>
+<g transform="translate(420 0)">
+    <text x="24" y="48" font-weight="700" font-size="24">Zero extension</text>
+    <text x="24" y="82" fill="#6942b8" font-size="22" font-weight="600">0.663777 s</text>
+    <text x="336" y="82" fill="#526b84" text-anchor="end">Rank 5/6</text>
+    <rect x="24" y="110" width="312" height="164" fill="#f4f7fb" rx="12"/>
+    <path d="M24 196H336" stroke="#9cb0c7" stroke-dasharray="6 5"/>
+    <path d="M64 142.00L270.10 196L296 202.79" stroke="#6942b8" fill="none" stroke-width="3"/>
+    <circle cx="64" cy="142.00" r="6" fill="#17304d"/>
+    <circle cx="296" cy="202.79" r="6" fill="#17304d"/>
+    <circle cx="270.10" cy="196" r="8" fill="#6942b8" stroke="white" stroke-width="2.5"/>
+    <g font-size="17" text-anchor="middle" fill="#526b84">
+      <text x="64" y="302">0.662 s</text>
+      <text x="296" y="302">0.664 s</text>
+      <text x="180" y="302" fill="#6942b8" font-weight="600">d₃ = 0 cm</text>
+    </g>
+  </g>
+<g transform="translate(820 0)">
+    <text x="24" y="48" font-weight="700" font-size="24">Cartesian limit</text>
+    <text x="24" y="82" fill="#b44d11" font-size="22" font-weight="600">0.767652 s</text>
+    <text x="336" y="82" fill="#526b84" text-anchor="end">Rank 6/6</text>
+    <rect x="24" y="110" width="312" height="164" fill="#f4f7fb" rx="12"/>
+    <path d="M24 196H336" stroke="#9cb0c7" stroke-dasharray="6 5"/>
+    <path d="M64 250.00L255.61 196L296 184.70" stroke="#b44d11" fill="none" stroke-width="3"/>
+    <circle cx="64" cy="250.00" r="6" fill="#17304d"/>
+    <circle cx="296" cy="184.70" r="6" fill="#17304d"/>
+    <circle cx="255.61" cy="196" r="8" fill="#b44d11" stroke="white" stroke-width="2.5"/>
+    <g font-size="17" text-anchor="middle" fill="#526b84">
+      <text x="64" y="302">0.766 s</text>
+      <text x="296" y="302">0.768 s</text>
+      <text x="180" y="302" fill="#b44d11" font-weight="600">θ₅ = 100°</text>
+    </g>
+  </g>
+</g>
+</svg>

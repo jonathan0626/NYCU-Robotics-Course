@@ -29,7 +29,8 @@ jobs:
         with:
           persist-credentials: false
       - run: node tests/viewer.test.js
+      - run: node tools/bundle.js
       - name: Check the README chart
         run: |
           node tools/render.js
-          git diff --exit-code -- docs/trajectories.svg
+          git diff --exit-code -- docs/trajectories.svg docs/events.svg

@@ -55,7 +55,15 @@ section {border-radius:18px; background:white; box-shadow:0 3px 9px #17304d05; b
 .warning .bar span {background:var(--red)}
 .foot {border-top:1px solid var(--rule); padding:13px 0; font-size:14px}
 .foot strong {color:var(--ink); font-weight:600}
-.timeline {margin-top:18px}
+.timeline,.audit {margin-top:18px}
+.audit .top span {color:var(--sub); font-size:13px}
+#events {display:grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap:12px; margin-top:16px}
+#events button {padding:12px 14px; border:1px solid var(--rule); text-align:left; color:var(--ink)}
+#events small {display:block; font:13px var(--mono); margin-top:6px}
+#events button[aria-pressed=true] {color:#492577; background:#f5efff; border-color:#9c76d1}
+#events #event-limit[aria-pressed=true] {color:#923508; background:#fff5e9; border-color:#e99d49}
+#explanation {margin-bottom:0}
+#state.singular {color:#6635ad}
 #chart {width:100%; height:112px; margin:15px 0; overflow:visible}
 #clock {white-space:nowrap}
 #seek {width:100%; min-width:30px; accent-color:var(--accent); cursor:pointer}
@@ -66,6 +74,8 @@ select {border:1px solid var(--rule); padding:9px 5px}
 p {font-size:14px}
 @media(max-width:840px) {
   .layout {grid-template-columns:100%}
+  #events {grid-template-columns:100%; gap:6px}
+  .audit {padding:18px}
   #scene {max-height:440px}
   .tag,.legend span:last-child {display:none}
   .shortcuts span {margin:0}

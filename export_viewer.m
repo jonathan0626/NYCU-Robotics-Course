@@ -8,6 +8,7 @@ result = stanford.plan();
 data.time = round(result.t,6);
 data.targets = squeeze(result.targets(1:3,4,:)).';
 data.limits = result.model.limits;
+data.events = stanford.audit(result);
 for mode = ["joint","cartesian"]
     path = result.(mode);
     data.(mode).q = round(path.q,6);

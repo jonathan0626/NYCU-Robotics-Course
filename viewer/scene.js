@@ -74,10 +74,12 @@ globalThis.armScene = (() => {
     }).join("");
   }
 
-  function robot(p, mode, i) {
-    const motion = data[mode], tip = motion.xyz[i], elbow = motion.shoulder[i];
+  function robot(p, mode, i, event) {
+    const motion = data[mode];
+    const tip = event?.xyz ?? motion.xyz[i], elbow = event?.shoulder ?? motion.shoulder[i];
+    const axes = event?.axes ?? motion.axes[i];
     const base = p([0,0,0]), joint = p(elbow), wrist = p(tip);
-    const accent = motion.valid[i] ? colors[mode] : red;
+    const accent = event?.rank === 5 ? "#7444bd" : (event || motion.valid[i] ? colors[mode] : red);
     let html = line(base,joint,ink,21) + line(base,joint,"#516783",11);
     const sleeve = p(elbow.map((v,j) => v + 0.46*(tip[j]-v)));
     html += line(joint,wrist,ink,13) + line(joint,wrist,"#bacadc",7);
@@ -87,7 +89,7 @@ globalThis.armScene = (() => {
     }
     html += circle(wrist,12,"white",ink,3) + circle(wrist,7,accent);
     for (let k=0; k<3; ++k) {
-      const end = p(tip.map((v,j) => v + 6*motion.axes[i][3*k+j]));
+      const end = p(tip.map((v,j) => v + 6*axes[3*k+j]));
       const color = ["#c13d57","#0d896c","#2563ce"][k];
       html += line(wrist,end,color,3) + circle(end,3,color);
     }

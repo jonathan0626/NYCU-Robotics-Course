@@ -37,6 +37,13 @@ result = testCase.TestData.result;
 verifyEqual(testCase, saved.time(:), result.t, 'AbsTol', 1e-10);
 verifyEqual(testCase, saved.targets, squeeze(result.targets(1:3,4,:)).');
 verifyEqual(testCase, saved.limits, result.model.limits);
+events = stanford.audit(result);
+verifyEqual(testCase,[saved.events.time],[events.time],'AbsTol',1e-10);
+verifyEqual(testCase,[saved.events.rank],[events.rank]);
+for i = 1:numel(events)
+    verifyEqual(testCase,saved.events(i).q(:),events(i).q(:),'AbsTol',1e-9);
+    verifyEqual(testCase,saved.events(i).axes(:),events(i).axes(:),'AbsTol',1e-9);
+end
 for mode = ["joint", "cartesian"]
     track = saved.(mode);
     actual = result.(mode);

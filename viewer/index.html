@@ -48,11 +48,16 @@
         </select>
       </div>
       <div class="shortcuts">
-        <button id="blend">Mid-blend</button><button id="violation">First Cartesian limit</button>
+        <button id="blend">Mid-blend</button><button id="violation">First out-of-range sample</button>
         <span>One second · 501 samples · 2 ms intervals</span>
       </div>
     </section>
-    <p>Both paths round B. Joint interpolation stays inside the position limits. The continuous Cartesian solution exceeds the 100° wrist limit near C. This is a simulation only.</p>
+    <section class="audit">
+      <div class="top"><h2>Between samples</h2><span>Continuous trajectory analysis</span></div>
+      <div id="events"></div>
+      <p id="explanation" aria-live="polite">Select an event to inspect its computed pose. Both singularities occur between regular 2 ms samples.</p>
+    </section>
+    <p>Positions are simulated. A joint can stay within its travel range while the arm loses an independent direction of motion.</p>
     <noscript>Enable JavaScript to replay the recorded poses.</noscript>
   </main>
 </body>

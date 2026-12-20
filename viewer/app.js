@@ -4,7 +4,18 @@ const el = id => document.getElementById(id);
 const lab = globalThis.armScene, data = globalThis.motionData;
 const scene = el("scene"), chart = el("chart"), seek = el("seek");
 let mode = "joint", index = 0, yaw = 34, pitch = 24, projection;
-let frame = null, started, drag;
+let frame = null, started, drag, focused;
+const notes = {
+  wrist: ["Wrist alignment", "At θ₅ = 0° the fourth and sixth axes align. The arm loses one independent rotation."],
+  extension: ["Zero extension", "At d₃ = 0 the shoulder and wrist origins coincide. The Jacobian loses rank even though its determinant does not change sign."],
+  limit: ["Wrist limit", "The Cartesian path reaches 100° on axis 5 here. The first recorded sample beyond this bound is at 0.768 s. The Jacobian still has full rank."]
+};
+const defaultNote = el("explanation").textContent;
+const seconds = event => event.time.toFixed(6) + " s";
+el("events").innerHTML = data.events.map(event =>
+  `<button id="event-${event.kind}" aria-pressed="false">${notes[event.kind][0]}
+    <small>${seconds(event)} · Rank ${event.rank}/6</small></button>`
+).join("");
 const names = ["θ₁", "θ₂", "d₃", "θ₄", "θ₅", "θ₆"];
 seek.max = lab.last;
 el("axes").innerHTML = names.map((name,k) =>
@@ -16,23 +27,34 @@ el("axes").innerHTML = names.map((name,k) =>
 function orbit() {
   projection = lab.project(yaw,pitch);
   scene.innerHTML = lab.background(projection,mode) + '<g id="arm"></g>' + lab.labels(projection);
-  el("arm").innerHTML = lab.robot(projection,mode,index);
+  el("arm").innerHTML = lab.robot(projection,mode,index,focused);
 }
 
-function show(i) {
+function show(i,event=null) {
   index = i;
   seek.value = i;
-  const track = data[mode], valid = track.valid[i];
-  el("arm").innerHTML = lab.robot(projection,mode,i);
-  el("clock").textContent = data.time[i].toFixed(3) + " s";
-  el("xyz").textContent = track.xyz[i].map(value => value.toFixed(1)).join(" / ");
-  el("state").textContent = valid ? "Within limits" : "Outside limits";
+  if (focused !== event) {
+    focused = event;
+    el("explanation").textContent = event ? notes[event.kind][1] : defaultNote;
+    for (const row of data.events) {
+      el("event-"+row.kind).setAttribute("aria-pressed",String(row === event));
+    }
+  }
+  const track = data[mode];
+  const joints = event?.q ?? track.q[i];
+  const valid = event ? joints.every((v,k) => inRange(v,k)) : track.valid[i];
+  el("arm").innerHTML = lab.robot(projection,mode,i,event);
+  el("clock").textContent = event ? seconds(event) : data.time[i].toFixed(3) + " s";
+  el("xyz").textContent = (event?.xyz ?? track.xyz[i]).map(value => value.toFixed(1)).join(" / ");
+  el("state").textContent = event ? notes[event.kind][0] : valid ? "Within limits" : "Outside limits";
+  el("state").classList.toggle("singular", event?.rank < 6);
   el("state").classList.toggle("warning", !valid);
-  el("needle").setAttribute("transform", `translate(${1000*i/lab.last} 0)`);
-  track.q[i].forEach((q,k) => {
+  const fraction = (event?.time ?? data.time[i])/data.time[lab.last];
+  el("needle").setAttribute("transform", `translate(${1000*fraction} 0)`);
+  joints.forEach((q,k) => {
     const [low, high] = data.limits[k];
     const unit = k === 2 ? " cm" : "°";
-    el("r"+k).classList.toggle("warning", q < low || q > high);
+    el("r"+k).classList.toggle("warning", !inRange(q,k));
     el("q"+k).textContent = q.toFixed(1) + unit;
     const offset = Math.min(50, Math.abs(q)*100/(high-low));
     const fill = el("fill"+k);
@@ -42,13 +64,18 @@ function show(i) {
   if (frame === null) el("play").textContent = i === lab.last ? "Restart" : "Play";
 }
 
+function inRange(q,k) {
+  const [low,high] = data.limits[k];
+  return q >= low - 1e-9 && q <= high + 1e-9;
+}
+
 function pause() {
   if (frame !== null) cancelAnimationFrame(frame);
   frame = null;
   el("play").textContent = index === lab.last ? "Restart" : "Play";
 }
 
-function select(key, i=index) {
+function select(key, i=index, event=null) {
   pause();
   mode = key;
   document.documentElement.style.setProperty("--accent",lab.colors[key]);
@@ -61,7 +88,7 @@ function select(key, i=index) {
   chart.innerHTML = lab.plot(1000,118,key) +
     '<path id="needle" d="M0 1V117" stroke="#102d4e" stroke-width="2.5"/>';
   orbit();
-  show(i);
+  show(i,event);
 }
 
 function tick(now) {
@@ -75,12 +102,12 @@ function tick(now) {
 el("play").onclick = () => {
   if (frame !== null) return pause();
   if (index === lab.last) show(0);
-  started = performance.now() - 1000*data.time[index]/Number(el("speed").value);
+  started = performance.now() - 1000*(focused?.time ?? data.time[index])/Number(el("speed").value);
   el("play").textContent = "Pause";
   frame = requestAnimationFrame(tick);
 };
 el("speed").onchange = () => {
-  started = performance.now() - 1000*data.time[index]/Number(el("speed").value);
+  started = performance.now() - 1000*(focused?.time ?? data.time[index])/Number(el("speed").value);
 };
 seek.oninput = () => { pause(); show(Number(seek.value)); };
 el("joint").onclick = () => select("joint");
@@ -88,6 +115,10 @@ el("cartesian").onclick = () => select("cartesian");
 el("violation").hidden = lab.firstFault < 0;
 el("violation").onclick = () => select("cartesian",lab.firstFault);
 el("blend").onclick = () => select(mode,lab.last/2);
+for (const event of data.events) {
+  const nearest = Math.round(lab.last*event.time/data.time[lab.last]);
+  el("event-"+event.kind).onclick = () => select(event.mode,nearest,event);
+}
 el("reset").onclick = () => { yaw = 34; pitch = 24; orbit(); };
 scene.onpointerdown = event => {
   scene.setPointerCapture(event.pointerId);

@@ -63,4 +63,21 @@ elements.seek.value = 123;
 elements.seek.oninput();
 assert.equal(elements.clock.textContent,"0.246 s");
 assert.equal(tick,undefined);
-console.log("Validated 1,002 poses, orbit, branch selection, timing and limit indicators.");
+for (const event of motionData.events) {
+  const button = elements["event-"+event.kind];
+  button.onclick();
+  assert.equal(button.attrs["aria-pressed"],"true");
+  assert.equal(elements.clock.textContent,event.time.toFixed(6)+" s");
+  assert.equal(elements.state.classes.has("singular"),event.rank === 5);
+  assert.doesNotMatch(elements.arm.markup,/NaN|Infinity|undefined/);
+  const expected = armScene.robot(armScene.project(34,24),event.mode,Number(elements.seek.value),event);
+  assert.equal(elements.arm.markup,expected);
+  elements.reset.onclick();
+  assert.equal(elements.arm.markup,expected);
+}
+assert.equal(elements.q4.textContent,"100.0°");
+assert.equal(elements.r4.classes.has("warning"),false);
+elements.violation.onclick();
+assert.equal(elements.r4.classes.has("warning"),true);
+assert.equal(elements["event-limit"].attrs["aria-pressed"],"false");
+console.log("Validated 1,002 sampled poses, three continuous-time events, orbit and playback.");

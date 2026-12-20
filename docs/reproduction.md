@@ -16,6 +16,8 @@ assertSuccess(tests);
 | --- | --- |
 | [Kinematics](../tests/testKinematics.m) | DH reference poses, centimetres versus inches, 32 seeded round trips over eight branches, singularities, malformed inputs and the original interfaces |
 | [Motion](../tests/testMotion.m) | Target transforms, branch choice, continuity, phase boundaries, off-grid sampling, limit crossings and all Cartesian pose residuals |
+| [Jacobian](../tests/testJacobian.m) | Base-frame linear and angular rates against finite differences, including both extension signs |
+| [Motion analysis](../tests/testAudit.m) | Batched IK versus individual poses, invalid pages, analytic event times and rank at the neighboring samples |
 | [Artifacts](../tests/testArtifacts.m) | Original project functions and agreement between the MATLAB plan and the exported frames |
 | [Offline viewer](../tests/viewer.test.js) | Projection of every frame, joint-limit flags, orbit, replay clock and mode switching using Node.js and a DOM stub |
 
@@ -49,4 +51,4 @@ Both motion records share the same time vector. Each row contains one sample. Li
 | `result.cartesian.requested` | Target XYZ and ZYZ before solving inverse kinematics |
 | `result.cartesian.branchCounts` | Out-of-range sample counts for each of the eight tracks |
 
-The viewer receives data rounded to six decimal places. Its `axes` field contains each rotation matrix flattened column by column. It uses the full-precision solver's validity flags. All comparisons refer to this coursework model and these targets.
+The viewer receives regular samples rounded to six decimal places. Its `axes` field contains each rotation matrix flattened column by column. It uses the full-precision solver's validity flags. The additional `events` records store separately computed poses and times from `stanford.audit(result)`. Choosing a record displays the computed pose. The slider remains on the nearest regular time index and resumes regular playback when moved. All comparisons refer to this coursework model and these targets.

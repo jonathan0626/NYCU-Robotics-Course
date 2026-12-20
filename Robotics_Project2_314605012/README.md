@@ -40,12 +40,32 @@ The arm geometry gives $d_3^2=x^2+y^2+z^2-d_2^2$. Zero extension requires both $
 
 This explains the difference between a correct tool pose and a realizable motion within the specified bounds. The Cartesian replay keeps its actual joint angles visible. It never clips the wrist or jumps to a different branch to mask the excess.
 
+## Between samples
+
+![Two rank-five poses on the joint path and one rank-six limit crossing on the Cartesian path, each bracketed by two recorded samples.](../docs/events.svg)
+
+Dark dots are the regular 2 ms samples. The colored dots show poses computed directly on the motion curves. Each panel uses its own vertical scale and a dashed line at the indicated joint value.
+
+- **0.392767 s, joint path.** At zero wrist bend, axes 4 and 6 align. The Jacobian has rank five.
+- **0.663777 s, joint path.** The prismatic extension passes through zero and the wrist origin coincides with the shoulder. Rank drops to five again. Both neighboring samples have full rank at each event.
+- **0.767652 s, Cartesian path.** The wrist reaches its positive travel limit with rank six. The next recorded point at 0.768 s exceeds that limit.
+
+For this DH convention the geometric Jacobian determinant, with revolute rates in radians per second, factors as
+
+```math
+\det J = d_3^2 \sin(\theta_2) \sin(\theta_5).
+```
+
+The squared extension factor touches zero without changing sign. Checking just the determinant signs at sample times misses the event. [The analysis](../+stanford/audit.m) solves each relevant joint coordinate separately on the five linear or quadratic segments. For the Cartesian wrist it brackets the first sampled violation and refines the crossing on the original inverse kinematics branch. This check is specific to the course trajectory.
+
 ## Reproduce the comparison
 
 From the repository root, use the shared result for plots and playback.
 
 ```matlab
 motion = stanford.plan();
+events = stanford.audit(motion);
+disp(struct2table(events));
 stanford.plotMotion(motion, 'cartesian');
 stanford.animate(motion, 'joint', 0.25);
 first = find(~motion.cartesian.inLimits, 1);

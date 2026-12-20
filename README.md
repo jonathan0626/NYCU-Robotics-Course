@@ -4,17 +4,18 @@
 
 [Interactive replay](#replay-the-motion) · [Kinematics](Robotics_Project1_314605012/README.md) · [Trajectory planning](Robotics_Project2_314605012/README.md) · [Coursework](#coursework)
 
-![The Stanford arm at 0.3 s beside a comparison of the two wrist trajectories. The Cartesian trajectory crosses 100 degrees at 0.768 s.](docs/trajectories.svg)
+![The Stanford arm at 0.3 s and the two wrist trajectories. The first out-of-range sample is at 0.768 s.](docs/trajectories.svg)
 
-The Cartesian path is **6.81 cm shorter**. At **0.768 s**, its fifth joint exceeds the 100° limit. Joint interpolation stays within all six position limits at every sample.
+The Cartesian path is **6.81 cm shorter**. Its fifth joint first appears above 100° at **0.768 s**. Joint interpolation stays within all six position limits, yet the arm loses one independent direction of motion twice [between samples](Robotics_Project2_314605012/README.md#between-samples).
 
 ## Replay the motion
 
 Open [`viewer/index.html`](viewer/index.html) locally after cloning or downloading the repository. No server or MATLAB installation is needed for playback.
 
 1. Press **Play** and drag the arm view to orbit.
-2. Select **First Cartesian limit** to jump to the first out-of-range sample.
+2. Select **First out-of-range sample** to inspect the Cartesian wrist.
 3. Switch to **Joint space** to compare the same instant. The two planners can use different joint configurations for the same tool pose.
+4. Under **Between samples**, inspect the wrist alignment, zero extension and exact limit crossing.
 
 ## Run the simulation
 
@@ -34,6 +35,7 @@ assertSuccess(runtests("tests"));
 | [Kinematics](+stanford/inverse.m) | Solve eight analytical branches and verify tool transforms against the [DH model](+stanford/forward.m). |
 | [Joint planner](+stanford/waypoints.m) | Select valid waypoint configurations by minimizing normalized joint travel, including legal full turns of the wrist. |
 | [Cartesian planner](+stanford/plan.m) | Evaluate all eight continuous branch tracks over 501 samples. Report where the selected track exceeds limits. |
+| [Motion analysis](+stanford/audit.m) | Solve for singular poses on the continuous joint curves and check the geometric Jacobian at each event. |
 | [Verification](tests) | Check singularities, units, forward/inverse round trips, motion continuity and replay data. |
 
 [Why the Cartesian path cannot stay within the limits](Robotics_Project2_314605012/README.md#why-the-cartesian-path-exceeds-the-limits) · [Reproduce the figures](docs/reproduction.md)

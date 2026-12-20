@@ -51,6 +51,21 @@ d_3 = \pm\sqrt{r^2+z^2}.
 - At zero extension, the solver sets θ₂ to zero as one representative. At a wrist pole it fixes θ₄ to zero and recovers the coupled rotation in θ₆. Some branch rows then coincide.
 - The [range check](../+stanford/withinLimits.m) applies to the returned representatives. At a singularity, other angle decompositions may exist.
 
+## Batch solutions and the geometric Jacobian
+
+The same functions also work with a stack of target transforms. Branch rows keep their order across all pages.
+
+```matlab
+route = stanford.waypoints();
+[Q, valid] = stanford.inverse(route.targets, route.model);  % 8 × 6 × 3 and 8 × 3
+[T, origins, J] = stanford.forward(route.q(1,:), route.model);
+twist = J * [0; 0; 1; 0; 0; 0];  % A 1 cm/s slide command
+```
+
+Requesting a third output computes the geometric Jacobian from the same six DH frames. It maps five revolute rates in **radians per second** and one linear rate in model units per second to base-frame tool velocity followed by angular velocity. The input joint **positions** remain in degrees and model units.
+
+The [Jacobian tests](../tests/testJacobian.m) check every column against finite differences in both unit systems. [Project 2](../Robotics_Project2_314605012/README.md#between-samples) uses its rank to identify loss of mobility.
+
 ## Original entry points
 
 Run either function in this folder with no arguments for interactive input. Both also accept numeric values and restore the MATLAB path on exit.
