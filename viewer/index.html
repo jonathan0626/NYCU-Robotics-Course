@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Stanford arm · Motion lab</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="samples.js" defer></script>
+  <script src="scene.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div><span class="mark" aria-hidden="true">◩</span> Motion lab <span class="muted"> / NYCU Robotics</span></div>
+      <span class="tag">MATLAB · Offline replay</span>
+    </header>
+    <div class="headline">
+      <h1>Stanford arm</h1>
+      <nav aria-label="Choose a motion plan">
+        <button id="joint" aria-pressed="true">Joint space</button>
+        <button id="cartesian" aria-pressed="false">Cartesian</button>
+      </nav>
+    </div>
+    <div class="layout">
+      <section class="viewport" aria-label="Arm motion">
+        <div class="top"><span id="stageLabel">Tool path</span><button id="reset">Reset view</button></div>
+        <svg id="scene" viewBox="0 0 640 460" tabindex="0" role="img" aria-label="Arm, tool axes and both paths. Drag or use arrow keys to rotate."></svg>
+        <div class="legend"><span>Joint space</span><span>Cartesian</span><span>Drag to orbit</span></div>
+      </section>
+      <section class="readings">
+        <div class="top"><h2>Joint positions</h2><span id="state" role="status"></span></div>
+        <div id="axes"></div>
+        <div class="foot"><div>Tool XYZ · cm</div><strong id="xyz"></strong></div>
+        <div class="foot"><div>Path length</div><strong id="length"></strong></div>
+      </section>
+    </div>
+    <section class="timeline">
+      <div class="top"><h2>Wrist angle · θ₅</h2><span id="summary"></span></div>
+      <svg id="chart" viewBox="0 0 1000 118" preserveAspectRatio="none" role="img" aria-label="Wrist angle over time. Dashed line indicates the upper joint limit."></svg>
+      <div class="controls">
+        <button id="play">Play</button>
+        <input type="range" min="0" step="1" value="0" aria-label="Time sample" id="seek">
+        <output id="clock" for="seek"></output>
+        <select id="speed" aria-label="Replay speed">
+          <option value="0.1">0.1×</option><option value="0.25" selected>0.25×</option>
+          <option value="0.5">0.5×</option><option value="1">1×</option>
+        </select>
+      </div>
+      <div class="shortcuts">
+        <button id="blend">Mid-blend</button><button id="violation">First Cartesian limit</button>
+        <span>One second · 501 samples · 2 ms intervals</span>
+      </div>
+    </section>
+    <p>Both paths round B. Joint interpolation stays inside the position limits. The continuous Cartesian solution exceeds the 100° wrist limit near C. This is a simulation only.</p>
+    <noscript>Enable JavaScript to replay the recorded poses.</noscript>
+  </main>
+</body>
+</html>
