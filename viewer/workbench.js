@@ -245,16 +245,14 @@ globalThis.armBench = (() => {
         ctx.clearRect(0,0,width,height);
         ctx.drawImage(frame.layer,0,0,width,height);
       }
-      const track=data[mode];
-      const tip=event?.xyz??track.xyz[index];
-      mechanism(event?.shoulder??track.shoulder[index],tip,event?.axes??track.axes[index],mode==="joint"?blue:amber);
-      if(!event) {
-        const other=mode==="joint"?"cartesian":"joint";
-        const at=map(data[other].xyz[index]);
-        if (Math.hypot(...add(at,map(tip),-1))>7) {
-          ctx.setLineDash([3,3]);line(at,map(tip),"#e8eeffbe");ctx.setLineDash([]);
-          ellipse(at[0],at[1],4,4,colors[other],"#fff");
-        }
+      const {poseAt}=globalThis.armScene;
+      const {shoulder,xyz,axes}=poseAt(mode,index,event);
+      mechanism(shoulder,xyz,axes,mode==="joint"?blue:amber);
+      const other=mode==="joint"?"cartesian":"joint";
+      const at=map(poseAt(other,index,event).xyz), tip=map(xyz);
+      if (Math.hypot(...add(at,tip,-1))>7) {
+        ctx.setLineDash([3,3]);line(at,tip,"#e8eeffbe");ctx.setLineDash([]);
+        ellipse(at[0],at[1],4,4,colors[other],"#fff");
       }
       labels();
     }

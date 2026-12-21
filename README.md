@@ -38,8 +38,8 @@ Open [Motion Lab](https://jonathan0626.github.io/NYCU-Robotics-Course/) and drag
 </a>
 
 1. Enable **Pause at events** and press **Play**. The joint-space replay stops at each singularity. Drag to orbit the arm and press **Play** to continue.
-2. Select **Wrist limit** under **Between samples** to inspect the Cartesian crossing at **0.767652 s**.
-3. Press **Next pose** to reach the first out-of-range sample at **0.768 s**. Switch to **Joint space** to compare wrist angles at that same instant.
+2. Select **Wrist limit** under **Between samples**. At **0.767652 s**, the Cartesian wrist reaches 100°. Switch to **Joint space** at that same instant to see a wrist angle of −48.0°. The tool positions are **8.65 cm** apart.
+3. Switch back to **Cartesian** and press **Next pose** to reach the first out-of-range sample at **0.768 s**.
 
 Use the buttons beside the slider or focus it and press **←** and **→** to step through samples and computed events in time order.
 

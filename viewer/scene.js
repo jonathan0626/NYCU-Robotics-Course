@@ -74,12 +74,18 @@ globalThis.armScene = (() => {
     }).join("");
   }
 
+  // At a computed event the slider index is only a visual anchor. Both poses
+  // were solved at the event time, which differs from the nearest sample.
+  function poseAt(mode, i, event) {
+    if (event) return event.mode === mode ? event : event.other;
+    const track = data[mode];
+    return {q:track.q[i], xyz:track.xyz[i], shoulder:track.shoulder[i], axes:track.axes[i]};
+  }
+
   function robot(p, mode, i, event) {
-    const motion = data[mode];
-    const tip = event?.xyz ?? motion.xyz[i], elbow = event?.shoulder ?? motion.shoulder[i];
-    const axes = event?.axes ?? motion.axes[i];
+    const {xyz:tip, shoulder:elbow, axes, rank} = poseAt(mode,i,event);
     const base = p([0,0,0]), joint = p(elbow), wrist = p(tip);
-    const accent = event?.rank === 5 ? "#7444bd" : (event || motion.valid[i] ? colors[mode] : red);
+    const accent = rank === 5 ? "#7444bd" : (event || data[mode].valid[i] ? colors[mode] : red);
     let html = line(base,joint,ink,21) + line(base,joint,"#516783",11);
     const sleeve = p(elbow.map((v,j) => v + 0.46*(tip[j]-v)));
     html += line(joint,wrist,ink,13) + line(joint,wrist,"#bacadc",7);
@@ -112,5 +118,5 @@ globalThis.armScene = (() => {
     if (firstFault >= 0) html += circle([edge,toY(data.cartesian.q[firstFault][4])],5,red,"white",2);
     return html;
   }
-  return {colors, firstFault, last, project, background, robot, labels, plot};
+  return {colors, firstFault, last, project, background, poseAt, robot, labels, plot};
 })();

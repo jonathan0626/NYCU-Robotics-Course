@@ -51,6 +51,8 @@ Both motion records share the same time vector. Each row contains one sample. Li
 | `result.cartesian.requested` | Target XYZ and ZYZ before solving inverse kinematics |
 | `result.cartesian.branchCounts` | Out-of-range sample counts for each of the eight tracks |
 
-The viewer receives regular samples rounded to six decimal places. Its `axes` field contains each rotation matrix flattened column by column. It uses the full-precision solver's validity flags. The additional `events` records store separately computed poses and times from `stanford.audit(result)`.
+The viewer receives regular samples rounded to six decimal places. Its `axes` field contains each rotation matrix flattened column by column. It uses the full-precision solver's validity flags.
+
+For each event, `stanford.audit(result)` evaluates both paths at the exact event time. The `other` field holds the second plan’s pose, including its own Jacobian rank. Switching plans preserves the clock, the selected axis and the tool separation even between samples. Only the plan where the event occurs carries its label.
 
 Dragging the slider selects a regular 2 ms sample. Stepping also visits each computed event on the selected path. At an event, the clock and chart use the event time while the slider thumb stays on the nearest sample. **Pause at events** stops playback at the first event crossed since the last frame. Leaving the tab pauses replay. All comparisons refer to this coursework model and these targets.
