@@ -4,7 +4,11 @@ const el = id => document.getElementById(id);
 const lab = globalThis.armScene, data = globalThis.motionData;
 const scene = el("scene"), chart = el("chart"), seek = el("seek");
 let mode = "joint", index = 0, yaw = 34, pitch = 24, projection;
-let frame = null, started, drag, focused;
+let frame = null, playhead, lastTick, rate, drag, focused;
+const duration = data.time[lab.last];
+const position = () => focused?.time ?? data.time[index];
+const nearest = time => Math.round(lab.last*time/duration);
+const events = [...data.events].sort((a,b) => a.time-b.time);
 const notes = {
   wrist: ["Wrist alignment", "At θ₅ = 0° the fourth and sixth axes align. The arm loses one independent rotation."],
   extension: ["Zero extension", "At d₃ = 0 the shoulder and wrist origins coincide. The Jacobian loses rank even though its determinant does not change sign."],
@@ -47,15 +51,19 @@ function show(i,event=null) {
   el("clock").textContent = event ? seconds(event) : data.time[i].toFixed(3) + " s";
   el("xyz").textContent = (event?.xyz ?? track.xyz[i]).map(value => value.toFixed(1)).join(" / ");
   el("state").textContent = event ? notes[event.kind][0] : valid ? "Within limits" : "Outside limits";
+  seek.setAttribute("aria-valuetext",el("clock").textContent + ", " + el("state").textContent);
+  el("previous").disabled = position() === 0;
+  el("next").disabled = position() === duration;
   el("state").classList.toggle("singular", event?.rank < 6);
   el("state").classList.toggle("warning", !valid);
-  const fraction = (event?.time ?? data.time[i])/data.time[lab.last];
+  const fraction = position()/duration;
   el("needle").setAttribute("transform", `translate(${1000*fraction} 0)`);
   joints.forEach((q,k) => {
     const [low, high] = data.limits[k];
     const unit = k === 2 ? " cm" : "°";
     el("r"+k).classList.toggle("warning", !inRange(q,k));
-    el("q"+k).textContent = q.toFixed(1) + unit;
+    // The first extension sample after zero is −0.029 cm. Keep its sign visible.
+    el("q"+k).textContent = q.toFixed(q !== 0 && Math.abs(q) < 0.05 ? 3 : 1) + unit;
     const offset = Math.min(50, Math.abs(q)*100/(high-low));
     const fill = el("fill"+k);
     fill.style.width = offset + "%";
@@ -91,23 +99,65 @@ function select(key, i=index, event=null) {
   show(i,event);
 }
 
+// Keep MATLAB's off-grid events in chronological order without synthesizing poses.
+function between(from,to) {
+  if (to >= from) return events.find(e => e.mode === mode && e.time > from && e.time <= to);
+  return events.findLast(e => e.mode === mode && e.time < from && e.time >= to);
+}
+
+function step(direction) {
+  pause();
+  const time = position();
+  // An event's nearest slider index may already be the requested adjacent sample.
+  const next = direction*(data.time[index]-time) > 0 ? index : index+direction;
+  if (next < 0 || next > lab.last) return;
+  const event = between(time,data.time[next]);
+  if (event) show(nearest(event.time),event);
+  else show(next);
+}
+
+function advance(now) {
+  const time = Math.min(duration,playhead + Math.max(0,now-lastTick)*rate/1000);
+  lastTick = Math.max(lastTick,now);
+  const event = el("stopAtEvents").checked && between(playhead,time);
+  if (event) {
+    pause();
+    show(nearest(event.time),event);
+    return;
+  }
+  playhead = time;
+  const next = Math.floor(time*lab.last/duration);
+  // Hold the exact event until the first sample after it, even if both share a slider index.
+  if (focused ? data.time[next] > focused.time : next !== index) show(next);
+  if (time === duration) pause();
+}
+
 function tick(now) {
-  const seconds = Math.max(0,now-started)*Number(el("speed").value)/1000;
-  const next = Math.min(lab.last,Math.round(seconds*lab.last/data.time[lab.last]));
-  if (next !== index) show(next);
-  if (index === lab.last) pause();
-  else frame = requestAnimationFrame(tick);
+  advance(now);
+  if (frame !== null) frame = requestAnimationFrame(tick);
 }
 
 el("play").onclick = () => {
   if (frame !== null) return pause();
   if (index === lab.last) show(0);
-  started = performance.now() - 1000*(focused?.time ?? data.time[index])/Number(el("speed").value);
+  playhead = position();
+  lastTick = performance.now();
+  rate = Number(el("speed").value);
   el("play").textContent = "Pause";
   frame = requestAnimationFrame(tick);
 };
 el("speed").onchange = () => {
-  started = performance.now() - 1000*(focused?.time ?? data.time[index])/Number(el("speed").value);
+  if (frame === null) return;
+  advance(performance.now());
+  rate = Number(el("speed").value);
+};
+document.addEventListener("visibilitychange",() => { if (document.hidden) pause(); });
+el("previous").onclick = () => step(-1);
+el("next").onclick = () => step(1);
+seek.onkeydown = event => {
+  if (!["ArrowLeft","ArrowRight","ArrowDown","ArrowUp"].includes(event.key)) return;
+  event.preventDefault();
+  step(event.key === "ArrowLeft" || event.key === "ArrowDown" ? -1 : 1);
 };
 seek.oninput = () => { pause(); show(Number(seek.value)); };
 el("joint").onclick = () => select("joint");
@@ -116,8 +166,7 @@ el("violation").hidden = lab.firstFault < 0;
 el("violation").onclick = () => select("cartesian",lab.firstFault);
 el("blend").onclick = () => select(mode,lab.last/2);
 for (const event of data.events) {
-  const nearest = Math.round(lab.last*event.time/data.time[lab.last]);
-  el("event-"+event.kind).onclick = () => select(event.mode,nearest,event);
+  el("event-"+event.kind).onclick = () => select(event.mode,nearest(event.time),event);
 }
 el("reset").onclick = () => { yaw = 34; pitch = 24; orbit(); };
 scene.onpointerdown = event => {
