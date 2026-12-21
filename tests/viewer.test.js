@@ -112,6 +112,38 @@ for (const event of motionData.events) {
   if (event.kind === "limit") assert.equal(elements.state.textContent,"Outside limits");
   arrow("ArrowLeft");
   assert.equal(elements.clock.textContent,clock);
+
+  // Changing the plan at this position must not snap to a sample or move
+  // the event's rank and warning state to the other arm.
+  const {other} = event;
+  const gap = Math.hypot(...event.xyz.map((v,k)=>v-other.xyz[k])).toFixed(2)+" cm";
+  const needle = elements.needle.attrs.transform;
+  const originalPose = elements.arm.markup;
+  const status = elements.state.textContent;
+  elements.r5.onclick();
+  elements[other.mode].onclick();
+  assert.equal(elements.clock.textContent,clock);
+  assert.equal(elements.needle.attrs.transform,needle);
+  assert.equal(elements.separation.textContent,gap);
+  assert.equal(elements.state.textContent,"Within limits");
+  assert.equal(elements.state.classes.has("singular"),false);
+  assert.equal(elements["event-"+event.kind].attrs["aria-pressed"],"false");
+  assert.equal(elements.r5.attrs["aria-pressed"],"true");
+  assert.equal(elements.q5.textContent,other.q[5].toFixed(1)+"°");
+  if (event.kind === "limit") assert.equal(elements.q3.textContent,"0.0°");
+  assert.equal(elements.xyz.textContent,other.xyz.map(v=>v.toFixed(1)).join(" / "));
+  assert.notEqual(elements.arm.markup,originalPose);
+  assert.equal(elements.arm.markup,armScene.robot(armScene.project(34,24),other.mode,after,other));
+  elements[event.mode].onclick();
+  assert.equal(elements.clock.textContent,clock);
+  assert.equal(elements.separation.textContent,gap);
+  assert.equal(elements.arm.markup,originalPose);
+  assert.equal(elements.state.textContent,status);
+  assert.equal(elements.state.classes.has("warning"),false);
+  assert.equal(elements["event-"+event.kind].attrs["aria-pressed"],"true");
+  elements[other.mode].onclick();
+  elements.next.onclick();
+  assert.equal(elements.clock.textContent,motionData.time[after].toFixed(3)+" s");
 }
 elements.joint.onclick();
 seekTo(383);
@@ -159,7 +191,7 @@ assert.equal(tick,undefined);
 assert.equal(elements.play.textContent,"Play");
 console.log("Validated 1,002 sampled poses, three exact events, bidirectional stepping, orbit and playback.");
 
-// Joint inspection changes only the graph. Off-grid events have no paired sample.
+// Joint inspection changes only the graph.
 for (let k=0;k<6;k++) {
   elements["r"+k].onclick();
   assert.equal(elements["r"+k].attrs["aria-pressed"],"true");
@@ -167,7 +199,7 @@ for (let k=0;k<6;k++) {
   assert.equal(elements.clock.textContent,"0.202 s");
 }
 elements["event-extension"].onclick();
-assert.equal(elements.separation.textContent,"Off grid");
+assert.equal(elements.separation.textContent,"9.22 cm");
 assert.equal(elements.r2.attrs["aria-pressed"],"true");
 elements.chart.getBoundingClientRect=()=>({left:100,width:400});
 elements.chart.onclick({clientX:300,currentTarget:elements.chart});
@@ -184,4 +216,4 @@ for (const [yaw,pitch] of [[-135,28],[0,90],[0,0],[180,-55]]) {
     }
   }
 }
-console.log("Validated six axis plots, chart seeking, tool separation and four camera angles.");
+console.log("Validated six axis plots, chart seeking, paired event poses, tool separation and four camera angles.");

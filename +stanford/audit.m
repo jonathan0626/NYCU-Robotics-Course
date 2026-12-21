@@ -2,6 +2,7 @@ function events = audit(result)
 %AUDIT Locate the course joint singularities and first Cartesian wrist limit.
 %   Times are solved on the motion curves, not rounded to the replay grid.
 %   Each event contains a full pose and the rank of the geometric Jacobian.
+%   Its other field stores the other plan's pose at exactly the same time.
 m = result.model;
 w = result.width;
 duration = result.t(end);
@@ -55,17 +56,36 @@ if ~isempty(first) && first > 1
 end
 [~,order] = sort([events.time]);
 events = events(order);
+for i = 1:numel(events)
+    t = events(i).time;
+    if strcmp(events(i).mode,'joint')
+        other = 'cartesian';
+        state = cartesianAt(t,result);
+    else
+        other = 'joint';
+        state = blendAt(t,result.q,result);
+    end
+    events(i).other = record(t,other,'',state,m);
+end
 end
 
 function [value,state] = wristResidual(t,result,limit)
-% Preserve the full duration when sampling an intermediate pose.
-grid = unique([0 t result.t(end)]);
-poses = stanford.blend(result.cartesian.knots, grid, result.width);
-pose = poses(grid == t,:);
+state = cartesianAt(t,result);
+value = state(5) - limit;
+end
+
+function state = cartesianAt(t,result)
+pose = blendAt(t,result.cartesian.knots,result);
 T = [stanford.fromZYZ(pose(4:6)), pose(1:3).'; 0 0 0 1];
 rows = stanford.inverse(T,result.model);
 state = rows(result.cartesian.branch,:);
-value = state(5) - limit;
+end
+
+function state = blendAt(t,knots,result)
+% Preserve the full duration when sampling an intermediate pose.
+grid = unique([0 t result.t(end)]);
+poses = stanford.blend(knots,grid,result.width);
+state = poses(grid == t,:);
 end
 
 function e = record(t,mode,kind,q,m)

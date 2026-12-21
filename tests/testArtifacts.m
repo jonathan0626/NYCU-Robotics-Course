@@ -43,6 +43,15 @@ verifyEqual(testCase,[saved.events.rank],[events.rank]);
 for i = 1:numel(events)
     verifyEqual(testCase,saved.events(i).q(:),events(i).q(:),'AbsTol',1e-9);
     verifyEqual(testCase,saved.events(i).axes(:),events(i).axes(:),'AbsTol',1e-9);
+    for source = {saved,current}
+        other = source{1}.events(i).other;
+        verifyEqual(testCase,other.mode,events(i).other.mode);
+        verifyEqual(testCase,other.time,events(i).time,'AbsTol',1e-10);
+        verifyEqual(testCase,other.rank,events(i).other.rank);
+        for key = ["q","xyz","shoulder","axes"]
+            verifyEqual(testCase,other.(key)(:),events(i).other.(key)(:),'AbsTol',1e-9);
+        end
+    end
 end
 for mode = ["joint", "cartesian"]
     track = saved.(mode);

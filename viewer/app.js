@@ -50,27 +50,33 @@ function orbit() {
 function show(i,event=null) {
   index = i;
   seek.value = i;
-  if (focused !== event) {
+  const ownEvent = event?.mode === mode;
+  // The selected path can change while the event stays fixed.
+  if (event || focused !== event) {
     focused = event;
-    el("explanation").textContent = event ? notes[event.kind][1] : defaultNote;
+    let explanation = defaultNote;
+    if (ownEvent) explanation = notes[event.kind][1];
+    else if (event) {
+      const plan = event.mode === "joint" ? "joint-space" : "Cartesian";
+      explanation = `Comparing both paths at ${seconds(event)}. ${notes[event.kind][0]} occurs on the ${plan} path.`;
+    }
+    el("explanation").textContent = explanation;
     for (const row of data.events) {
-      el("event-"+row.kind).setAttribute("aria-pressed",String(row === event));
+      el("event-"+row.kind).setAttribute("aria-pressed",String(ownEvent && row === event));
     }
   }
-  const track = data[mode];
-  const joints = event?.q ?? track.q[i];
-  const valid = event ? joints.every((v,k) => inRange(v,k)) : track.valid[i];
+  const {q:joints,xyz,rank} = lab.poseAt(mode,i,event);
+  const other = lab.poseAt(mode === "joint" ? "cartesian" : "joint",i,event);
+  const valid = event ? joints.every((v,k) => inRange(v,k)) : data[mode].valid[i];
   displayPose();
-  el("separation").textContent = event ? "Off grid" : Math.hypot(
-    ...data.joint.xyz[i].map((v,k) => v-data.cartesian.xyz[i][k])
-  ).toFixed(2)+" cm";
+  el("separation").textContent = Math.hypot(...xyz.map((v,k) => v-other.xyz[k])).toFixed(2)+" cm";
   el("clock").textContent = event ? seconds(event) : data.time[i].toFixed(3) + " s";
-  el("xyz").textContent = (event?.xyz ?? track.xyz[i]).map(value => value.toFixed(1)).join(" / ");
-  el("state").textContent = event ? notes[event.kind][0] : valid ? "Within limits" : "Outside limits";
+  el("xyz").textContent = xyz.map(value => value.toFixed(1)).join(" / ");
+  el("state").textContent = ownEvent ? notes[event.kind][0] : valid ? "Within limits" : "Outside limits";
   seek.setAttribute("aria-valuetext",el("clock").textContent + ", " + el("state").textContent);
   el("previous").disabled = position() === 0;
   el("next").disabled = position() === duration;
-  el("state").classList.toggle("singular", event?.rank < 6);
+  el("state").classList.toggle("singular", rank < 6);
   el("state").classList.toggle("warning", !valid);
   const fraction = position()/duration;
   seek.style.setProperty?.("--progress",fraction*100+"%");
@@ -80,7 +86,8 @@ function show(i,event=null) {
     const unit = k === 2 ? " cm" : "°";
     el("r"+k).classList.toggle("warning", !inRange(q,k));
     // The first extension sample after zero is −0.029 cm. Keep its sign visible.
-    el("q"+k).textContent = q.toFixed(q !== 0 && Math.abs(q) < 0.05 ? 3 : 1) + unit;
+    const value = Math.abs(q) < 0.0005 ? 0 : q;
+    el("q"+k).textContent = value.toFixed(value !== 0 && Math.abs(value) < 0.05 ? 3 : 1) + unit;
     const offset = Math.min(50, Math.abs(q)*100/(high-low));
     const fill = el("fill"+k);
     fill.style.width = offset + "%";
@@ -131,7 +138,7 @@ function select(key, i=index, event=null) {
   for (const kind of ["joint","cartesian"]) el(kind).setAttribute("aria-pressed",String(key === kind));
   el("length").textContent = data[key].length.toFixed(2) + " cm";
   el("stageLabel").textContent = key === "joint" ? "Joint-space motion" : "Cartesian motion";
-  graph(event ? event.kind==="extension" ? 2 : 4 : axis);
+  graph(axis);
   orbit();
   show(i,event);
 }
@@ -198,13 +205,16 @@ seek.onkeydown = event => {
   step(event.key === "ArrowLeft" || event.key === "ArrowDown" ? -1 : 1);
 };
 seek.oninput = () => { pause(); show(Number(seek.value)); };
-el("joint").onclick = () => select("joint");
-el("cartesian").onclick = () => select("cartesian");
+el("joint").onclick = () => select("joint",index,focused);
+el("cartesian").onclick = () => select("cartesian",index,focused);
 el("violation").hidden = lab.firstFault < 0;
 el("violation").onclick = () => { axis=4; select("cartesian",lab.firstFault); };
 el("blend").onclick = () => select(mode,lab.last/2);
 for (const event of data.events) {
-  el("event-"+event.kind).onclick = () => select(event.mode,nearest(event.time),event);
+  el("event-"+event.kind).onclick = () => {
+    axis = event.kind==="extension" ? 2 : 4;
+    select(event.mode,nearest(event.time),event);
+  };
 }
 el("reset").onclick = () => { yaw = defaultYaw; pitch = defaultPitch; orbit(); };
 el("front").onclick = () => { yaw = 0; pitch = 0; orbit(); };

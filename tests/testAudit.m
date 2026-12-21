@@ -65,3 +65,35 @@ verifyLessThan(testCase,events(3).time,0.768);
 coarse = stanford.audit(stanford.plan(1/113));
 verifyEqual(testCase,[events.time],[coarse.time],'AbsTol',1e-10);
 end
+
+function testOtherPlanAtExactEventTimes(testCase)
+% Check an independent sample grid to catch nearest-frame substitutions.
+for s = {testCase.TestData.result, stanford.plan(1/113)}
+    run = s{1};
+    events = stanford.audit(run);
+    t = [0 events.time run.t(end)];
+    joint = stanford.blend(run.q,t,run.width);
+    cart = stanford.blend(run.cartesian.knots,t,run.width);
+    for i = 1:numel(events)
+        event = events(i);
+        other = event.other;
+        verifyEqual(testCase,other.time,event.time);
+        if strcmp(event.mode,'joint')
+            verifyEqual(testCase,other.mode,'cartesian');
+            pose = cart(i+1,:);
+            goal = [stanford.fromZYZ(pose(4:6)),pose(1:3).'; 0 0 0 1];
+            branches = stanford.inverse(goal,run.model);
+            expected = branches(run.cartesian.branch,:);
+        else
+            verifyEqual(testCase,other.mode,'joint');
+            expected = joint(i+1,:);
+        end
+        [T,origins,J] = stanford.forward(expected,run.model);
+        verifyEqual(testCase,other.q,expected,'AbsTol',1e-9);
+        verifyEqual(testCase,other.xyz,T(1:3,4).','AbsTol',1e-9);
+        verifyEqual(testCase,other.axes,reshape(T(1:3,1:3),1,9),'AbsTol',1e-9);
+        verifyEqual(testCase,other.shoulder,origins(:,3).','AbsTol',1e-9);
+        verifyEqual(testCase,other.rank,rank(J));
+    end
+end
+end
