@@ -158,3 +158,30 @@ listeners.visibilitychange();
 assert.equal(tick,undefined);
 assert.equal(elements.play.textContent,"Play");
 console.log("Validated 1,002 sampled poses, three exact events, bidirectional stepping, orbit and playback.");
+
+// Joint inspection changes only the graph. Off-grid events have no paired sample.
+for (let k=0;k<6;k++) {
+  elements["r"+k].onclick();
+  assert.equal(elements["r"+k].attrs["aria-pressed"],"true");
+  assert.doesNotMatch(elements.chart.markup,/NaN|Infinity|undefined/);
+  assert.equal(elements.clock.textContent,"0.202 s");
+}
+elements["event-extension"].onclick();
+assert.equal(elements.separation.textContent,"Off grid");
+assert.equal(elements.r2.attrs["aria-pressed"],"true");
+elements.chart.getBoundingClientRect=()=>({left:100,width:400});
+elements.chart.onclick({clientX:300,currentTarget:elements.chart});
+assert.equal(elements.clock.textContent,"0.500 s");
+const expectedGap=Math.hypot(...motionData.joint.xyz[250].map((v,k)=>v-motionData.cartesian.xyz[250][k]));
+assert.equal(elements.separation.textContent,expectedGap.toFixed(2)+" cm");
+vm.runInContext(read("workbench.js"),context);
+for (const [yaw,pitch] of [[-135,28],[0,90],[0,0],[180,-55]]) {
+  const {map}=context.armBench.camera(360,310,yaw,pitch);
+  for(const mode of ["joint","cartesian"]) {
+    for(const p of [...motionData[mode].xyz,...motionData[mode].shoulder]) {
+      const [x,y,z]=map(p);
+      assert.ok(x>=0&&x<=360&&y>=0&&y<=310&&Number.isFinite(z));
+    }
+  }
+}
+console.log("Validated six axis plots, chart seeking, tool separation and four camera angles.");

@@ -3,17 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Stanford arm · Motion lab</title>
+  <meta name="theme-color" content="#080f1c">
+  <title>Stanford arm · Motion Lab</title>
   <link rel="stylesheet" href="style.css">
   <script src="samples.js" defer></script>
   <script src="scene.js" defer></script>
+  <script src="workbench.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
   <main>
     <header>
-      <div><span class="mark" aria-hidden="true">◩</span> Motion lab <span class="muted"> / NYCU Robotics</span></div>
-      <span class="tag">MATLAB · Offline replay</span>
+      <div class="brand">
+        <svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><path d="M4 28h24M10 25l7-14 10 6 4-8M14 25l5-9" fill="none" stroke="#66b6ff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><g fill="#080f1c" stroke="#95d0ff" stroke-width="2.5"><circle cx="17" cy="11" r="4"/><circle cx="27" cy="17" r="3"/><circle cx="11" cy="26" r="3"/></g></svg>
+        Motion Lab <span>NYCU Robotics</span>
+      </div>
+      <span class="tag"><i></i> MATLAB replay</span>
     </header>
     <div class="headline">
       <h1>Stanford arm</h1>
@@ -24,49 +29,64 @@
     </div>
     <div class="layout">
       <section class="viewport" aria-label="Arm motion">
-        <div class="top"><span id="stageLabel">Tool path</span><button id="reset">Reset view</button></div>
-        <svg id="scene" viewBox="0 0 640 460" tabindex="0" role="img" aria-label="Arm, tool axes and both paths. Drag or use arrow keys to rotate."></svg>
+        <div class="stage top">
+          <h2 id="stageLabel">Tool path</h2>
+          <div class="views" aria-label="Camera">
+            <button id="reset" title="Reset view" aria-label="Reset view">3D</button>
+            <button id="front">Front</button>
+            <button id="overhead">Top</button>
+          </div>
+        </div>
+        <div id="scene" tabindex="0" role="img" aria-label="Arm, tool axes and both paths. Drag or use arrow keys to rotate."><canvas id="machine"></canvas></div>
         <div class="legend"><span>Joint space</span><span>Cartesian</span><span>Drag to orbit</span></div>
+        <div class="controls">
+          <button id="play">Play</button>
+          <div class="scrub">
+            <button id="previous" title="Previous pose" aria-label="Previous pose">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3v14M16 3 7 10l9 7Z"/></svg>
+            </button>
+            <input type="range" min="0" step="1" value="0" aria-label="Time sample" id="seek">
+            <button id="next" title="Next pose" aria-label="Next pose">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 3v14M4 3l9 7-9 7Z"/></svg>
+            </button>
+          </div>
+          <output id="clock" for="seek"></output>
+          <select id="speed" aria-label="Replay speed">
+            <option value="0.1">0.1×</option><option value="0.25" selected>0.25×</option>
+            <option value="0.5">0.5×</option><option value="1">1×</option>
+          </select>
+        </div>
       </section>
       <section class="readings">
         <div class="top"><h2>Joint positions</h2><span id="state" role="status"></span></div>
         <div id="axes"></div>
-        <div class="foot"><div>Tool XYZ · cm</div><strong id="xyz"></strong></div>
-        <div class="foot"><div>Path length</div><strong id="length"></strong></div>
+        <p>Choose an axis to inspect its motion.</p>
+        <div class="telemetry">
+          <div>Tool XYZ · cm<strong id="xyz"></strong></div>
+          <div>Path length<strong id="length"></strong></div>
+          <div title="Distance between tool positions at this sample">Tool separation<strong id="separation"></strong></div>
+        </div>
+      </section>
+      <section class="timeline">
+        <div class="top"><h2 id="plotTitle">Wrist angle · θ₅</h2><span id="summary"></span></div>
+        <div class="plot">
+          <div class="scale"><span id="ceiling"></span><span id="floor"></span></div>
+          <svg id="chart" viewBox="0 0 1000 118" preserveAspectRatio="none" role="img" aria-label="Joint position over time"></svg>
+        </div>
+        <div class="ticks"><span>0 s</span><span>0.25</span><span>0.50</span><span>0.75</span><span>1 s</span></div>
+        <div class="shortcuts">
+          <label><input type="checkbox" id="stopAtEvents"> Pause at events</label>
+          <button id="blend">Mid-blend</button><button id="violation">First out-of-range sample</button>
+          <span>501 samples · 2 ms intervals</span>
+        </div>
+      </section>
+      <section class="audit">
+        <div class="top"><h2>Between samples</h2><span>Computed event poses</span></div>
+        <div id="events"></div>
+        <p id="explanation" aria-live="polite">Select an event to inspect its exact pose. Both singularities occur between regular 2 ms samples.</p>
       </section>
     </div>
-    <section class="timeline">
-      <div class="top"><h2>Wrist angle · θ₅</h2><span id="summary"></span></div>
-      <svg id="chart" viewBox="0 0 1000 118" preserveAspectRatio="none" role="img" aria-label="Wrist angle over time. Dashed line indicates the upper joint limit."></svg>
-      <div class="controls">
-        <button id="play">Play</button>
-        <div class="scrub">
-          <button id="previous" title="Previous pose" aria-label="Previous pose">
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3v14M16 3 7 10l9 7Z"/></svg>
-          </button>
-          <input type="range" min="0" step="1" value="0" aria-label="Time sample" id="seek">
-          <button id="next" title="Next pose" aria-label="Next pose">
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 3v14M4 3l9 7-9 7Z"/></svg>
-          </button>
-        </div>
-        <output id="clock" for="seek"></output>
-        <select id="speed" aria-label="Replay speed">
-          <option value="0.1">0.1×</option><option value="0.25" selected>0.25×</option>
-          <option value="0.5">0.5×</option><option value="1">1×</option>
-        </select>
-      </div>
-      <div class="shortcuts">
-        <label><input type="checkbox" id="stopAtEvents"> Pause at events</label>
-        <button id="blend">Mid-blend</button><button id="violation">First out-of-range sample</button>
-        <span>One second · 501 samples · 2 ms intervals</span>
-      </div>
-    </section>
-    <section class="audit">
-      <div class="top"><h2>Between samples</h2><span>Continuous trajectory analysis</span></div>
-      <div id="events"></div>
-      <p id="explanation" aria-live="polite">Select an event to inspect its computed pose. Both singularities occur between regular 2 ms samples.</p>
-    </section>
-    <p>Positions are simulated. A joint can stay within its travel range while the arm loses an independent direction of motion.</p>
+    <p>Simulated arm · Link housings are illustrative. The tool position, orientation and joint values come from MATLAB.</p>
     <noscript>Enable JavaScript to replay the recorded poses.</noscript>
   </main>
 </body>

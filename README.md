@@ -1,7 +1,13 @@
 ![Stanford Arm Motion Lab — joint-space and Cartesian trajectories with inverse kinematics in MATLAB](docs/cover.png)
 
 <p align="center">
-  <a href="#replay-the-motion"><strong>Interactive replay</strong></a> &nbsp;·&nbsp;
+  <a href="https://jonathan0626.github.io/NYCU-Robotics-Course/"><img src="./docs/images/demo.svg" width="232" alt="Explore the Stanford arm in 3D"></a>
+  <br>
+  <sub>Drag to orbit the arm and compare both paths at the same instant.</sub>
+</p>
+
+<p align="center">
+  <a href="#replay-the-motion"><strong>Replay guide</strong></a> &nbsp;·&nbsp;
   <a href="Robotics_Project1_314605012/README.md">Kinematics</a> &nbsp;·&nbsp;
   <a href="Robotics_Project2_314605012/README.md">Trajectory planning</a> &nbsp;·&nbsp;
   <a href="#coursework">Coursework</a>
@@ -22,13 +28,22 @@ The joint-space path stays within all six position limits. It still passes throu
 
 ## Replay the motion
 
-Open [`viewer/index.html`](viewer/index.html) locally after cloning or downloading the repository. No server or MATLAB installation is needed for playback.
+Open [Motion Lab](https://jonathan0626.github.io/NYCU-Robotics-Course/) and drag the arm to change the viewpoint. Select a joint to compare its position across both trajectories. **Tool separation** shows how far apart the two tool positions are at the selected time.
+
+<a href="https://jonathan0626.github.io/NYCU-Robotics-Course/">
+  <picture>
+    <source media="(max-width: 520px)" srcset="./docs/images/lab-mobile.webp">
+    <img src="./docs/images/lab.webp" width="100%" alt="The Stanford arm with both tool trajectories, the time slider and joint positions">
+  </picture>
+</a>
 
 1. Enable **Pause at events** and press **Play**. The joint-space replay stops at each singularity. Drag to orbit the arm and press **Play** to continue.
 2. Select **Wrist limit** under **Between samples** to inspect the Cartesian crossing at **0.767652 s**.
 3. Press **Next pose** to reach the first out-of-range sample at **0.768 s**. Switch to **Joint space** to compare wrist angles at that same instant.
 
 Use the buttons beside the slider or focus it and press **←** and **→** to step through samples and computed events in time order.
+
+For offline use, open [`viewer/index.html`](viewer/index.html) locally. Running `node tools/bundle.js` builds the portable file `build/stanford-arm.html` and the public site in `build/pages/`. Playback requires no MATLAB installation.
 
 ## Run the simulation
 

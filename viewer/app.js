@@ -3,7 +3,11 @@
 const el = id => document.getElementById(id);
 const lab = globalThis.armScene, data = globalThis.motionData;
 const scene = el("scene"), chart = el("chart"), seek = el("seek");
-let mode = "joint", index = 0, yaw = 34, pitch = 24, projection;
+const bench = globalThis.armBench;
+const render = bench?.renderer(el("machine"));
+const colors = bench?.colors ?? {joint:"#58afff", cartesian:"#ff9b53"};
+const defaultYaw = render ? -135 : 34, defaultPitch=render?28:24;
+let mode = "joint", index = 0, yaw = defaultYaw, pitch = defaultPitch, projection, axis = 4;
 let frame = null, playhead, lastTick, rate, drag, focused;
 const duration = data.time[lab.last];
 const position = () => focused?.time ?? data.time[index];
@@ -23,15 +27,24 @@ el("events").innerHTML = data.events.map(event =>
 const names = ["θ₁", "θ₂", "d₃", "θ₄", "θ₅", "θ₆"];
 seek.max = lab.last;
 el("axes").innerHTML = names.map((name,k) =>
-  `<div class="reading" id="r${k}">
-    <b>${name}</b><div class="bar"><span id="fill${k}"></span></div>
-    <output id="q${k}"></output>
-  </div>`).join("");
+  `<button class="reading" id="r${k}" aria-pressed="false">
+    <b>${name}</b><span class="bar"><span id="fill${k}"></span></span>
+    <span id="q${k}"></span>
+  </button>`).join("");
+
+function displayPose() {
+  if (render) render(yaw,pitch,mode,index,focused);
+  else el("arm").innerHTML = lab.robot(projection,mode,index,focused);
+}
 
 function orbit() {
+  for (const [id, angle, tilt] of [["reset",defaultYaw,defaultPitch],["front",0,0],["overhead",0,90]]) {
+    el(id).setAttribute("aria-pressed",String(yaw === angle && pitch === tilt));
+  }
+  if (render) return displayPose();
   projection = lab.project(yaw,pitch);
-  scene.innerHTML = lab.background(projection,mode) + '<g id="arm"></g>' + lab.labels(projection);
-  el("arm").innerHTML = lab.robot(projection,mode,index,focused);
+  scene.innerHTML = '<svg viewBox="0 0 640 460">' + lab.background(projection,mode) + '<g id="arm"></g>' + lab.labels(projection) + '</svg>';
+  displayPose();
 }
 
 function show(i,event=null) {
@@ -47,7 +60,10 @@ function show(i,event=null) {
   const track = data[mode];
   const joints = event?.q ?? track.q[i];
   const valid = event ? joints.every((v,k) => inRange(v,k)) : track.valid[i];
-  el("arm").innerHTML = lab.robot(projection,mode,i,event);
+  displayPose();
+  el("separation").textContent = event ? "Off grid" : Math.hypot(
+    ...data.joint.xyz[i].map((v,k) => v-data.cartesian.xyz[i][k])
+  ).toFixed(2)+" cm";
   el("clock").textContent = event ? seconds(event) : data.time[i].toFixed(3) + " s";
   el("xyz").textContent = (event?.xyz ?? track.xyz[i]).map(value => value.toFixed(1)).join(" / ");
   el("state").textContent = event ? notes[event.kind][0] : valid ? "Within limits" : "Outside limits";
@@ -57,6 +73,7 @@ function show(i,event=null) {
   el("state").classList.toggle("singular", event?.rank < 6);
   el("state").classList.toggle("warning", !valid);
   const fraction = position()/duration;
+  seek.style.setProperty?.("--progress",fraction*100+"%");
   el("needle").setAttribute("transform", `translate(${1000*fraction} 0)`);
   joints.forEach((q,k) => {
     const [low, high] = data.limits[k];
@@ -80,21 +97,41 @@ function inRange(q,k) {
 function pause() {
   if (frame !== null) cancelAnimationFrame(frame);
   frame = null;
+  el("play").classList.toggle("running",false);
   el("play").textContent = index === lab.last ? "Restart" : "Play";
+}
+
+const axisTitles = ["Base rotation","Shoulder angle","Extension","Wrist rotation","Wrist angle","Tool rotation"];
+function graph(k) {
+  axis=k;
+  const [lo,hi]=data.limits[k], unit=k===2?" cm":"°";
+  const missed=data[mode].q.filter(q=>!inRange(q[k],k)).length;
+  const magnitude=Math.max(hi,...["joint","cartesian"].flatMap(plan=>data[plan].q.map(q=>Math.abs(q[k]))));
+  const y=v=>(59-53*v/magnitude).toFixed(2);
+  el("plotTitle").textContent=axisTitles[k]+" · "+names[k];
+  el("summary").textContent=missed ? missed+" samples outside limits" : "All samples in range";
+  el("summary").classList.toggle("warning",missed>0);
+  el("ceiling").textContent=hi+unit;
+  el("floor").textContent=lo+unit;
+  for (let j=0;j<6;j++) el("r"+j).setAttribute("aria-pressed",String(j===k));
+  chart.setAttribute("aria-label",axisTitles[k]+" over time. Limits "+lo+" to "+hi+unit);
+  chart.innerHTML = '<path d="M0 59H1000M250 0V118M500 0V118M750 0V118" stroke="#29415c"/>' +
+    [lo,hi].map(v=>`<path d="M0 ${y(v)}H1000" stroke="#a56072" stroke-dasharray="5 5"/>`).join("") +
+    [mode==="joint"?"cartesian":"joint",mode].map(key=>{
+      const points=data[key].q.map((q,i)=>2*i+","+y(q[k])).join(" ");
+      return `<polyline points="${points}" fill="none" stroke="${colors[key]}" stroke-width="${mode===key?2.8:1.9}" vector-effect="non-scaling-stroke" stroke-dasharray="${key==="joint"?"none":"6 4"}"/>`;
+    }).join("")+'<path id="needle" d="M0 0V118" stroke="#f3f9ff" stroke-width="2.5" vector-effect="non-scaling-stroke"/>';
+  el("needle").setAttribute("transform",`translate(${1000*position()/duration} 0)`);
 }
 
 function select(key, i=index, event=null) {
   pause();
   mode = key;
-  document.documentElement.style.setProperty("--accent",lab.colors[key]);
+  document.documentElement.style.setProperty("--accent",colors[key]);
   for (const kind of ["joint","cartesian"]) el(kind).setAttribute("aria-pressed",String(key === kind));
   el("length").textContent = data[key].length.toFixed(2) + " cm";
   el("stageLabel").textContent = key === "joint" ? "Joint-space motion" : "Cartesian motion";
-  const missed = data[key].valid.filter(ok => !ok).length;
-  el("summary").textContent = missed ? `${missed} samples above 100°` : "All samples in range";
-  el("summary").classList.toggle("warning", missed > 0);
-  chart.innerHTML = lab.plot(1000,118,key) +
-    '<path id="needle" d="M0 1V117" stroke="#102d4e" stroke-width="2.5"/>';
+  graph(event ? event.kind==="extension" ? 2 : 4 : axis);
   orbit();
   show(i,event);
 }
@@ -144,6 +181,7 @@ el("play").onclick = () => {
   lastTick = performance.now();
   rate = Number(el("speed").value);
   el("play").textContent = "Pause";
+  el("play").classList.toggle("running",true);
   frame = requestAnimationFrame(tick);
 };
 el("speed").onchange = () => {
@@ -163,12 +201,20 @@ seek.oninput = () => { pause(); show(Number(seek.value)); };
 el("joint").onclick = () => select("joint");
 el("cartesian").onclick = () => select("cartesian");
 el("violation").hidden = lab.firstFault < 0;
-el("violation").onclick = () => select("cartesian",lab.firstFault);
+el("violation").onclick = () => { axis=4; select("cartesian",lab.firstFault); };
 el("blend").onclick = () => select(mode,lab.last/2);
 for (const event of data.events) {
   el("event-"+event.kind).onclick = () => select(event.mode,nearest(event.time),event);
 }
-el("reset").onclick = () => { yaw = 34; pitch = 24; orbit(); };
+el("reset").onclick = () => { yaw = defaultYaw; pitch = defaultPitch; orbit(); };
+el("front").onclick = () => { yaw = 0; pitch = 0; orbit(); };
+el("overhead").onclick = () => { yaw = 0; pitch = 90; orbit(); };
+if (render) new ResizeObserver(orbit).observe(scene);
+chart.onclick = event => {
+  const bounds = chart.getBoundingClientRect();
+  pause();
+  show(Math.max(0,Math.min(lab.last,Math.round((event.clientX-bounds.left)/bounds.width*lab.last))));
+};
 scene.onpointerdown = event => {
   scene.setPointerCapture(event.pointerId);
   drag = {x:event.clientX,y:event.clientY,yaw,pitch};
@@ -176,7 +222,7 @@ scene.onpointerdown = event => {
 scene.onpointermove = event => {
   if (!drag || !scene.hasPointerCapture(event.pointerId)) return;
   yaw = drag.yaw + (event.clientX-drag.x)*0.5;
-  pitch = Math.max(-55,Math.min(75,drag.pitch+(event.clientY-drag.y)*0.4));
+  pitch = Math.max(-55,Math.min(90,drag.pitch+(event.clientY-drag.y)*0.4));
   orbit();
 };
 scene.onlostpointercapture = () => { drag = null; };
@@ -185,11 +231,12 @@ scene.onkeydown = event => {
   event.preventDefault();
   if (event.key === "ArrowLeft") yaw -= 5;
   if (event.key === "ArrowRight") yaw += 5;
-  if (event.key === "ArrowUp") pitch = Math.min(75,pitch+5);
+  if (event.key === "ArrowUp") pitch = Math.min(90,pitch+5);
   if (event.key === "ArrowDown") pitch = Math.max(-55,pitch-5);
   orbit();
 };
 for (const [i,name] of names.entries()) {
+  el("r"+i).onclick = () => graph(i);
   el("r"+i).title = name + " limits " + data.limits[i].join(" to ") + (i === 2 ? " cm" : "°");
 }
 select("joint");
