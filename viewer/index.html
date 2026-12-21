@@ -40,7 +40,15 @@
       <svg id="chart" viewBox="0 0 1000 118" preserveAspectRatio="none" role="img" aria-label="Wrist angle over time. Dashed line indicates the upper joint limit."></svg>
       <div class="controls">
         <button id="play">Play</button>
-        <input type="range" min="0" step="1" value="0" aria-label="Time sample" id="seek">
+        <div class="scrub">
+          <button id="previous" title="Previous pose" aria-label="Previous pose">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3v14M16 3 7 10l9 7Z"/></svg>
+          </button>
+          <input type="range" min="0" step="1" value="0" aria-label="Time sample" id="seek">
+          <button id="next" title="Next pose" aria-label="Next pose">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 3v14M4 3l9 7-9 7Z"/></svg>
+          </button>
+        </div>
         <output id="clock" for="seek"></output>
         <select id="speed" aria-label="Replay speed">
           <option value="0.1">0.1×</option><option value="0.25" selected>0.25×</option>
@@ -48,6 +56,7 @@
         </select>
       </div>
       <div class="shortcuts">
+        <label><input type="checkbox" id="stopAtEvents"> Pause at events</label>
         <button id="blend">Mid-blend</button><button id="violation">First out-of-range sample</button>
         <span>One second · 501 samples · 2 ms intervals</span>
       </div>

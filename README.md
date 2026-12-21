@@ -24,9 +24,11 @@ The joint-space path stays within all six position limits. It still passes throu
 
 Open [`viewer/index.html`](viewer/index.html) locally after cloning or downloading the repository. No server or MATLAB installation is needed for playback.
 
-1. Press **Play** and drag to orbit the arm.
-2. Select **First out-of-range sample**, then switch to **Joint space** to compare the wrist angles at **0.768 s**.
-3. Open **Between samples** to inspect the two singularities and the Cartesian limit crossing at **0.767652 s**.
+1. Enable **Pause at events** and press **Play**. The joint-space replay stops at each singularity. Drag to orbit the arm and press **Play** to continue.
+2. Select **Wrist limit** under **Between samples** to inspect the Cartesian crossing at **0.767652 s**.
+3. Press **Next pose** to reach the first out-of-range sample at **0.768 s**. Switch to **Joint space** to compare wrist angles at that same instant.
+
+Use the buttons beside the slider or focus it and press **←** and **→** to step through samples and computed events in time order.
 
 ## Run the simulation
 

@@ -19,12 +19,16 @@ function register(text) {
 }
 register(read("index.html"));
 elements.speed.value = 0.25;
-let tick;
+let tick, now = 100;
+const listeners = {};
 const context = vm.createContext({
-  document: {getElementById: key => elements[key], documentElement: {style: {setProperty() {}}}},
+  document: {
+    getElementById: key => elements[key], documentElement: {style: {setProperty() {}}},
+    addEventListener(type,callback) { listeners[type] = callback; },
+  },
   requestAnimationFrame(fn) { tick = fn; return 1; },
   cancelAnimationFrame() { tick = undefined; },
-  performance: {now: () => 100},
+  performance: {now: () => now},
 });
 for (const file of ["samples.js","scene.js","app.js"]) vm.runInContext(read(file),context);
 const {motionData,armScene} = context;
@@ -80,4 +84,77 @@ assert.equal(elements.r4.classes.has("warning"),false);
 elements.violation.onclick();
 assert.equal(elements.r4.classes.has("warning"),true);
 assert.equal(elements["event-limit"].attrs["aria-pressed"],"false");
-console.log("Validated 1,002 sampled poses, three continuous-time events, orbit and playback.");
+
+function seekTo(i) {
+  elements.seek.value = i;
+  elements.seek.oninput();
+}
+function arrow(key) {
+  let cancelled = false;
+  elements.seek.onkeydown({key,preventDefault() { cancelled = true; }});
+  assert.ok(cancelled);
+}
+
+// The closest sample can be either before or after the computed event.
+for (const event of motionData.events) {
+  const after = motionData.time.findIndex(time => time > event.time);
+  const clock = event.time.toFixed(6) + " s";
+  elements["event-"+event.kind].onclick();
+  elements.previous.onclick();
+  assert.equal(Number(elements.seek.value),after-1);
+  assert.equal(elements.clock.textContent,motionData.time[after-1].toFixed(3)+" s");
+  arrow("ArrowRight");
+  assert.equal(elements.clock.textContent,clock);
+  assert.ok(elements.seek.attrs["aria-valuetext"].includes(clock));
+  elements.next.onclick();
+  assert.equal(elements.clock.textContent,motionData.time[after].toFixed(3)+" s");
+  if (event.kind === "extension") assert.equal(elements.q2.textContent,"-0.029 cm");
+  if (event.kind === "limit") assert.equal(elements.state.textContent,"Outside limits");
+  arrow("ArrowLeft");
+  assert.equal(elements.clock.textContent,clock);
+}
+elements.joint.onclick();
+seekTo(383);
+elements.next.onclick();
+assert.equal(elements.clock.textContent,"0.768 s"); // No Cartesian events on this path.
+seekTo(0);
+assert.ok(elements.previous.disabled);
+elements.stopAtEvents.checked = true;
+elements.play.onclick();
+// A large gap between animation frames must not skip either singularity.
+for (const kind of ["wrist","extension"]) {
+  tick(now += 5000);
+  assert.equal(elements["event-"+kind].attrs["aria-pressed"],"true");
+  assert.equal(tick,undefined);
+  elements.play.onclick();
+}
+tick(now += 5000);
+assert.ok(elements.next.disabled);
+assert.equal(elements.play.textContent,"Restart");
+
+elements.cartesian.onclick();
+seekTo(383);
+elements.play.onclick();
+tick(now += 8);
+assert.equal(elements.clock.textContent,"0.767652 s");
+assert.equal(tick,undefined);
+elements.play.onclick();
+tick(now += 1);
+assert.equal(elements.clock.textContent,"0.767652 s");
+tick(now += 1);
+assert.equal(elements.clock.textContent,"0.768 s");
+assert.equal(elements.state.textContent,"Outside limits");
+
+// Change speed between frames. Time before the change uses the old rate.
+seekTo(0);
+elements.play.onclick();
+now += 403;
+elements.speed.value = 1;
+elements.speed.onchange();
+tick(now += 101.5);
+assert.equal(elements.clock.textContent,"0.202 s");
+context.document.hidden = true;
+listeners.visibilitychange();
+assert.equal(tick,undefined);
+assert.equal(elements.play.textContent,"Play");
+console.log("Validated 1,002 sampled poses, three exact events, bidirectional stepping, orbit and playback.");
