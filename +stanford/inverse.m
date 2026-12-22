@@ -3,6 +3,8 @@ function [Q, valid, labels] = inverse(T, m)
 %   Q is 8-by-6-by-N in degrees and model units. valid is 8-by-N.
 %   Rows follow signed radial projection, extension and wrist bend.
 %   At singularities multiple rows may describe the same configuration.
+%   When d3 = 0, the +r rows keep a neutral shoulder. The -r rows can
+%   use a different shoulder angle to bring the wrist within its limits.
 if nargin < 2
     m = stanford.model();
 end
@@ -26,6 +28,7 @@ end
 gap(abs(gap) <= tolerance) = 0;
 rho = sqrt(gap) .* sqrt(radius + m.d2);
 extension = hypot(rho,p(:,3));
+folded = extension == 0;
 
 % Each column of the outer loop handles the full trajectory on one side.
 tracks = zeros(n,6,8);
@@ -33,10 +36,14 @@ k = 1;
 for side = [1 -1]
     r = side*rho;
     q1 = atan2d(p(:,2),p(:,1)) - atan2d(m.d2,r);
+    atZero = 0;
+    if side < 0 && any(folded)
+        atZero = foldedShoulder(q1(folded),T(1:3,3,folded),m);
+    end
     for direction = [1 -1]
         d3 = direction * extension;
         q2 = atan2d(direction*r,direction*p(:,3));
-        q2(extension == 0) = 0;
+        q2(folded) = atZero;
         R03 = stanford.fromZYZ([q1, q2, zeros(n,1)]);
         wrist = stanford.zyz(pagemtimes(R03,'transpose',T(1:3,1:3,:),'none'));
         flipped = [wrist(:,1)+180, -wrist(:,2), wrist(:,3)+180];
@@ -58,4 +65,15 @@ if nargout > 2
     labels = ["(+r,+d3,+q5)"; "(+r,+d3,-q5)"; "(+r,-d3,+q5)"; "(+r,-d3,-q5)";
               "(-r,+d3,+q5)"; "(-r,+d3,-q5)"; "(-r,-d3,+q5)"; "(-r,-d3,-q5)"];
 end
+end
+
+function q2 = foldedShoulder(q1,toolZ,m)
+% With zero extension the tool position is independent of q2. In the
+% yaw-adjusted frame, cos(q5) = x*sin(q2) + z*cos(q2). Point the slide
+% along the projected tool Z axis, clamping to the nearest shoulder bound.
+z = reshape(toolZ,3,[]).';
+x = cosd(q1).*z(:,1) + sind(q1).*z(:,2);
+q2 = min(max(atan2d(x,z(:,3)),m.limits(2,1)),m.limits(2,2));
+% Keep the canonical rows if the neutral wrist is already in range.
+q2(z(:,3) >= cosd(m.limits(5,2) + 1e-9)) = 0;
 end

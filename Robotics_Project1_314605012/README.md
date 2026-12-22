@@ -48,8 +48,20 @@ d_3 = \pm\sqrt{r^2+z^2}.
 [The inverse solver](../+stanford/inverse.m) combines both signs of each quantity with both wrist bends. Positive signs come first, with the wrist sign varying fastest. It removes the first three rotations from the target orientation before decomposing the remaining wrist rotation into ZYZ angles.
 
 - A negative radial radicand outside roundoff tolerance raises `stanford:Unreachable`. A malformed rotation or transform also raises an error.
-- At zero extension, the solver sets θ₂ to zero as one representative. At a wrist pole it fixes θ₄ to zero and recovers the coupled rotation in θ₆. Some branch rows then coincide.
+- At a wrist pole the solver fixes θ₄ to zero and recovers the coupled rotation in θ₆. Some branch rows then coincide.
 - The [range check](../+stanford/withinLimits.m) applies to the returned representatives. At a singularity, other angle decompositions may exist.
+
+### Zero extension
+
+When $d_3=0$, the shoulder angle can change without moving the tool origin. The first four rows keep $\theta_2=0$. If that would exceed the wrist bend limit, the four otherwise duplicate rows aim the slide along the tool Z axis projected into the shoulder plane, within the ±125° shoulder bounds. The solver then recomputes the wrist angles for the same tool orientation.
+
+For example, a downward tool can require 180° of wrist bend with a neutral shoulder. Tilting the shoulder by 125° reduces the required bend to 55°, within the ±100° wrist limit.
+
+```matlab
+T = stanford.forward([0, 125, 0, 0, 55, 0]);
+[Q, valid] = stanford.inverse(T);
+disp(Q(valid,:))
+```
 
 ## Batch solutions and the geometric Jacobian
 

@@ -68,10 +68,50 @@ for theta = [0, 1e-8, 180 - 1e-8, 180]
     T = stanford.forward([23, 56, -10, 43, theta, -72], m);
     checkBranches(testCase, stanford.inverse(T, m), T, m);
 end
-T = stanford.forward([12, 78, 0, 13, 24, 52], m);
+T = stanford.forward([12, 78, 0, 13, 14, 52], m);
 Q = stanford.inverse(T, m);
 verifyEqual(testCase, Q(:,2:3), zeros(8, 2));
 checkBranches(testCase, Q, T, m);
+end
+
+function testZeroExtensionRecoversLegalWrist(testCase)
+% A folded arm has a free shoulder angle. For these reachable poses, the
+% neutral representative would need more than 100 degrees of wrist bend.
+poses = [0, 125, 0, 0, 55, 0; 12, 78, 0, 13, 24, 52; ...
+         -120, -110, 0, -25, -41, -216; 160, 116, 0, 0, 0, 180];
+for unit = ["cm","in"]
+    m = stanford.model(unit);
+    verifyTrue(testCase, all(stanford.withinLimits(poses,m)));
+    for k = 1:size(poses,1)
+        T = stanford.forward(poses(k,:),m);
+        [Q,valid] = stanford.inverse(T,m);
+        verifyEqual(testCase, Q(1:4,2), zeros(4,1));
+        verifyEqual(testCase, Q(:,3), zeros(8,1));
+        verifyFalse(testCase, any(valid(1:4)));
+        verifyTrue(testCase, any(valid(5:8)));
+        verifyEqual(testCase, valid, stanford.withinLimits(Q,m));
+        checkBranches(testCase,Q,T,m);
+    end
+end
+end
+
+function testMixedCollapsedPages(testCase)
+m = stanford.model();
+poses = [13, 0, 0, 0, 100, -34; 0, 125, 0, 0, 55, 0; ...
+         12, 78, 10, 13, 24, 52; -170, -120, 0, 0, -40, 0];
+T = zeros(4,4,size(poses,1));
+for k = 1:size(poses,1)
+    T(:,:,k) = stanford.forward(poses(k,:),m);
+end
+[Q,valid] = stanford.inverse(T,m);
+verifyEqual(testCase, any(valid,1), [true true true false]);
+verifyEqual(testCase, Q(:,2,1), zeros(8,1));  % Neutral at the inclusive wrist bound.
+for k = 1:size(poses,1)
+    [one,ok] = stanford.inverse(T(:,:,k),m);
+    verifyEqual(testCase, Q(:,:,k), one, 'AbsTol', 1e-10);
+    verifyEqual(testCase, valid(:,k), ok);
+    checkBranches(testCase,Q(:,:,k),T(:,:,k),m);
+end
 end
 
 function testBoundsAndExcess(testCase)
