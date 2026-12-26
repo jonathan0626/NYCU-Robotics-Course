@@ -120,9 +120,13 @@ function graph(k) {
   el("summary").classList.toggle("warning",missed>0);
   el("ceiling").textContent=hi+unit;
   el("floor").textContent=lo+unit;
+  // Limits sit inside the plot when either path exceeds the joint's range.
+  el("ceiling").style.top = y(hi)/118*100+"%";
+  el("floor").style.top = y(lo)/118*100+"%";
   for (let j=0;j<6;j++) el("r"+j).setAttribute("aria-pressed",String(j===k));
   chart.setAttribute("aria-label",axisTitles[k]+" over time. Limits "+lo+" to "+hi+unit);
   chart.innerHTML = '<path d="M0 59H1000M250 0V118M500 0V118M750 0V118" stroke="#29415c"/>' +
+    (magnitude>hi ? `<path class="outside-limit" d="M0 0H1000V${y(hi)}H0ZM0 118H1000V${y(lo)}H0Z" fill="#ff667c" opacity=".12"/>` : "") +
     [lo,hi].map(v=>`<path d="M0 ${y(v)}H1000" stroke="#a56072" stroke-dasharray="5 5"/>`).join("") +
     [mode==="joint"?"cartesian":"joint",mode].map(key=>{
       const points=data[key].q.map((q,i)=>2*i+","+y(q[k])).join(" ");
@@ -220,22 +224,45 @@ el("reset").onclick = () => { yaw = defaultYaw; pitch = defaultPitch; orbit(); }
 el("front").onclick = () => { yaw = 0; pitch = 0; orbit(); };
 el("overhead").onclick = () => { yaw = 0; pitch = 90; orbit(); };
 if (render) new ResizeObserver(orbit).observe(scene);
-chart.onclick = event => {
+function scrubChart(event) {
   const bounds = chart.getBoundingClientRect();
-  pause();
-  show(Math.max(0,Math.min(lab.last,Math.round((event.clientX-bounds.left)/bounds.width*lab.last))));
+  if (!bounds.width) return;
+  const sample = Math.max(0,Math.min(lab.last,Math.round((event.clientX-bounds.left)/bounds.width*lab.last)));
+  if (frame !== null) pause();
+  if (focused || sample !== index) show(sample);
+}
+let chartDrag;
+chart.onclick = scrubChart;
+chart.onpointerdown = event => {
+  if (chartDrag || event.button !== 0 || !event.isPrimary) return;
+  // Let vertical swipes scroll the page. A simple tap is handled by onclick.
+  chart.setPointerCapture(event.pointerId);
+  chartDrag = {pointer:event.pointerId,x:event.clientX,y:event.clientY};
+};
+chart.onpointermove = event => {
+  if (chartDrag?.pointer !== event.pointerId || !chart.hasPointerCapture(event.pointerId)) return;
+  if (!chartDrag.active) {
+    const dx = Math.abs(event.clientX-chartDrag.x);
+    if (dx < 3 || dx <= Math.abs(event.clientY-chartDrag.y)) return;
+    chartDrag.active = true;
+  }
+  scrubChart(event);
+};
+chart.onlostpointercapture = event => {
+  if (chartDrag?.pointer === event.pointerId) chartDrag = null;
 };
 scene.onpointerdown = event => {
+  if (drag || !event.isPrimary || event.button !== 0) return;
   scene.setPointerCapture(event.pointerId);
-  drag = {x:event.clientX,y:event.clientY,yaw,pitch};
+  drag = {pointer:event.pointerId,x:event.clientX,y:event.clientY,yaw,pitch};
 };
 scene.onpointermove = event => {
-  if (!drag || !scene.hasPointerCapture(event.pointerId)) return;
+  if (drag?.pointer !== event.pointerId || !scene.hasPointerCapture(event.pointerId)) return;
   yaw = drag.yaw + (event.clientX-drag.x)*0.5;
   pitch = Math.max(-55,Math.min(90,drag.pitch+(event.clientY-drag.y)*0.4));
   orbit();
 };
-scene.onlostpointercapture = () => { drag = null; };
+scene.onlostpointercapture = event => { if (drag?.pointer === event.pointerId) drag = null; };
 scene.onkeydown = event => {
   if (!["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(event.key)) return;
   event.preventDefault();

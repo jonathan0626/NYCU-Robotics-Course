@@ -206,6 +206,50 @@ elements.chart.onclick({clientX:300,currentTarget:elements.chart});
 assert.equal(elements.clock.textContent,"0.500 s");
 const expectedGap=Math.hypot(...motionData.joint.xyz[250].map((v,k)=>v-motionData.cartesian.xyz[250][k]));
 assert.equal(elements.separation.textContent,expectedGap.toFixed(2)+" cm");
+// A vertical swipe or second finger must not move the playhead.
+for (const surface of [elements.chart,elements.scene]) {
+  surface.setPointerCapture = id => { surface.captured = id; };
+  surface.hasPointerCapture = id => surface.captured === id;
+}
+const touch = {pointerId:1,button:0,isPrimary:true,clientX:300,clientY:40};
+const extra = {...touch,pointerId:2,isPrimary:false};
+elements.play.onclick();
+elements.chart.onpointerdown(touch);
+elements.chart.onpointermove({...touch,clientX:310,clientY:80});
+assert.equal(elements.play.textContent,"Pause");
+elements.chart.onlostpointercapture(touch);
+elements.chart.onpointerdown(touch);
+elements.chart.onpointermove({...touch,clientX:200});
+assert.equal(elements.play.textContent,"Play");
+assert.equal(elements.clock.textContent,"0.250 s");
+elements.chart.onpointerdown(extra);
+elements.chart.onpointermove({...extra,clientX:400});
+elements.chart.onlostpointercapture(extra);
+assert.equal(elements.clock.textContent,"0.250 s");
+elements.chart.onpointermove({...touch,clientX:550});
+assert.equal(elements.clock.textContent,"1.000 s");
+elements.chart.onlostpointercapture(touch);
+elements.chart.onpointermove(touch);
+assert.equal(elements.clock.textContent,"1.000 s");
+elements.scene.onpointerdown(touch);
+elements.scene.onpointerdown(extra);
+elements.scene.onlostpointercapture(extra);
+const beforeDrag = elements.arm.markup;
+elements.scene.onpointermove({...touch,clientX:340});
+assert.notEqual(elements.arm.markup,beforeDrag);
+elements.scene.onlostpointercapture(touch);
+const afterDrag = elements.arm.markup;
+elements.scene.onpointermove(touch);
+assert.equal(elements.arm.markup,afterDrag);
+// Both paths share one scale. The 100° wrist limit lies inside this axis.
+elements.r4.onclick();
+const [upper,lower] = ["ceiling","floor"].map(id => parseFloat(elements[id].style.top)*118/100);
+assert.ok(upper > 6 && lower < 112);
+assert.ok(Math.abs(upper+lower-118) < 1e-8);
+for (const y of [upper,lower]) assert.ok(elements.chart.markup.includes(`M0 ${y.toFixed(2)}H1000`));
+assert.match(elements.chart.markup,/class="outside-limit"/);
+elements.r1.onclick();
+assert.doesNotMatch(elements.chart.markup,/class="outside-limit"/);
 vm.runInContext(read("workbench.js"),context);
 for (const [yaw,pitch] of [[-135,28],[0,90],[0,0],[180,-55]]) {
   const {map}=context.armBench.camera(360,310,yaw,pitch);
